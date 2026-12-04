@@ -1,0 +1,14 @@
+{
+  "plate": "_shared/maps/arabia-west.jpg",
+  "plateSize": {
+    "width": 3600,
+    "height": 4455
+  },
+  "bounds": {
+    "west": 33.5,
+    "south": 12,
+    "east": 50,
+    "north": 31
+  },
+  "source": "AWS Terrain Tiles (Terrarium), SRTM-derived"
+}

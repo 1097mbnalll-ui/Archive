@@ -1,0 +1,7 @@
+node_modules
+.cache
+renders
+web/dist
+projects/*/audio/vo/*.tmp
+# synthesised beds are regenerated with: npm run pipe -- wind <slug>
+projects/*/audio/ambience/*.wav
