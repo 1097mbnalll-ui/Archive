@@ -187,6 +187,9 @@ export const ScenesTab: React.FC = () => {
         return { id, kind, heading: "الإسناد", chain: [{ name: "الراوي" }], verdict: "" };
       case "title":
         return { id, kind, title: "عنوان", subtitle: "", background: null };
+      default:
+        // video clips are placed in scenes.json directly for now
+        return { id, kind: "clip", src: "" };
     }
   };
 

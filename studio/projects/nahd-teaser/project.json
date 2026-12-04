@@ -1,0 +1,29 @@
+{
+  "slug": "nahd-teaser",
+  "title": "وفادة بني نهد — مقطع تجريبي",
+  "targetSeconds": 38,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "identity": "nahd",
+  "voice": {
+    "provider": "elevenlabs",
+    "voiceId": "",
+    "modelId": "eleven_multilingual_v2",
+    "stability": 0.5,
+    "similarity": 0.8,
+    "style": 0.15,
+    "speed": 0.92
+  },
+  "music": {
+    "enabled": false,
+    "file": null,
+    "volume": 0.2
+  },
+  "ambience": {
+    "enabled": false,
+    "volume": 0.3
+  },
+  "createdAt": "2026-12-04T03:24:54.264190Z",
+  "updatedAt": "2026-12-04T03:24:54.264190Z"
+}

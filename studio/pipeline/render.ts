@@ -165,6 +165,7 @@ export const mixSoundtrack = async (rp: ResolvedProject, ambience: string | null
   const chains: string[] = [];
   const voice: string[] = [];
   const bed: string[] = [];
+  const hits: string[] = [];
   cues.forEach((c, i) => {
     if (c.loop) args.push("-stream_loop", "-1");
     args.push("-i", join(PROJECTS, c.src));
@@ -176,7 +177,7 @@ export const mixSoundtrack = async (rp: ResolvedProject, ambience: string | null
     if (c.fadeOutSec && len) f.push(`afade=t=out:st=${Math.max(0, len - c.fadeOutSec).toFixed(3)}:d=${c.fadeOutSec}`);
     f.push(`volume=${c.volume}`, `adelay=${Math.round(start * 1000)}:all=1`);
     chains.push(`[${i}:a]${f.join(",")}[c${i}]`);
-    (c.role === "voice" ? voice : bed).push(`[c${i}]`);
+    (c.role === "voice" ? voice : c.role === "hit" ? hits : bed).push(`[c${i}]`);
   });
   const g = [...chains];
   if (voice.length) g.push(`${voice.join("")}amix=inputs=${voice.length}:normalize=0:duration=longest,apad=whole_dur=${total.toFixed(3)}[vo]`);
@@ -185,11 +186,28 @@ export const mixSoundtrack = async (rp: ResolvedProject, ambience: string | null
     g.push(`[vo]asplit=2[vo1][vo2]`);
     g.push(`[bed][vo2]sidechaincompress=threshold=0.04:ratio=5:attack=60:release=700:makeup=1[ducked]`);
     g.push(`[vo1][ducked]amix=inputs=2:normalize=0[mix]`);
-  } else g.push(`${voice.length ? "[vo]" : "[bed]"}anull[mix]`);
+  } else if (voice.length || bed.length) g.push(`${voice.length ? "[vo]" : "[bed]"}anull[mix]`);
+  if (hits.length) {
+    // hits (a twig snapping, a drop) sit on top of the mix, never pushed under the voice
+    g.push(`${hits.join("")}amix=inputs=${hits.length}:normalize=0:duration=longest,apad=whole_dur=${total.toFixed(3)}[hits]`);
+    if (voice.length || bed.length) {
+      g.push(`[mix][hits]amix=inputs=2:normalize=0[mixh]`);
+      g.push(`[mixh]anull[mix2]`);
+    } else g.push(`[hits]anull[mix2]`);
+  } else g.push(`[mix]anull[mix2]`);
   // Loudness is set by the narrator. Without narration the bed keeps its own
   // (quiet) level: normalising wind alone to speech loudness would be absurd.
-  const master = voice.length ? "loudnorm=I=-16:TP=-1.5:LRA=11" : "alimiter=limit=0.84";
-  g.push(`[mix]atrim=0:${total.toFixed(3)},${master}[out]`);
+  // Two passes, linear: the whole mix moves by one gain, so designed silences
+  // stay silent (single-pass loudnorm would pump them up).
+  const target = "I=-16:TP=-1.5:LRA=11";
+  let master = "alimiter=limit=0.84";
+  if (voice.length) {
+    const probe = [...g, `[mix2]atrim=0:${total.toFixed(3)},loudnorm=${target}:print_format=json[out]`];
+    const err = await run("ffmpeg", ["-v", "info", "-nostats", ...args.slice(2), "-filter_complex", probe.join(";"), "-map", "[out]", "-f", "null", "-"], true);
+    const m = JSON.parse(err.slice(err.lastIndexOf("{"), err.lastIndexOf("}") + 1)) as Record<string, string>;
+    master = `loudnorm=${target}:linear=true:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}`;
+  }
+  g.push(`[mix2]atrim=0:${total.toFixed(3)},${master}[out]`);
   args.push("-filter_complex", g.join(";"), "-map", "[out]", "-ar", "48000", "-c:a", "aac", "-b:a", "256k", out);
   await run("ffmpeg", args);
   return out;

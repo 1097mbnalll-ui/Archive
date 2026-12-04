@@ -1,0 +1,451 @@
+{
+  "scenes": [
+    {
+      "id": "water",
+      "title": "آخر الماء",
+      "paragraphId": "p1",
+      "intent": "الضربة الأولى: صوت قطرة في صمت، ويدان تعتصران آخر ما في القربة. الإنسان قبل المعلومة.",
+      "transitionIn": {
+        "kind": "cut",
+        "seconds": 0
+      },
+      "padBefore": 1.3,
+      "padAfter": 1.0,
+      "sfx": [],
+      "shots": [
+        {
+          "id": "shot01",
+          "kind": "clip",
+          "src": "nahd-teaser/assets/clips/shot01.mp4",
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "zoom": {
+            "from": 1,
+            "to": 1.04
+          }
+        }
+      ]
+    },
+    {
+      "id": "journey",
+      "title": "الرحيل",
+      "paragraphId": "p2",
+      "intent": "ينفتح المكان: مضارب صغيرة في وادٍ يابس، ثم ركب يمضي نحو الأفق.",
+      "transitionIn": {
+        "kind": "cut",
+        "seconds": 0
+      },
+      "padBefore": 0.5,
+      "padAfter": 0.5,
+      "sfx": [],
+      "shots": [
+        {
+          "id": "shot02",
+          "kind": "plate",
+          "image": "nahd-teaser/assets/images/shot02.jpg",
+          "depth": "nahd-teaser/assets/images/shot02.depth.png",
+          "camera": {
+            "from": {
+              "zoom": 1.15,
+              "x": 0.5,
+              "y": 0.58
+            },
+            "to": {
+              "zoom": 1.22,
+              "x": 0.5,
+              "y": 0.5
+            },
+            "easing": "ease"
+          },
+          "parallax": 1.2,
+          "dust": 0,
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "fx": {
+            "haze": 0.45,
+            "sand": 0.1,
+            "wind": 90,
+            "light": {
+              "from": 0.08,
+              "to": 0.3,
+              "strength": 0.35
+            }
+          }
+        },
+        {
+          "id": "shot03",
+          "kind": "clip",
+          "src": "nahd-teaser/assets/clips/shot03.mp4",
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "atWord": 9,
+          "zoom": {
+            "from": 1.02,
+            "to": 1.06
+          }
+        },
+        {
+          "id": "shot03b",
+          "kind": "clip",
+          "src": "nahd-teaser/assets/clips/shot03b.mp4",
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "atWord": 13,
+          "zoom": {
+            "from": 1.0,
+            "to": 1.05
+          }
+        }
+      ]
+    },
+    {
+      "id": "orator",
+      "title": "الخطيب",
+      "paragraphId": "p3",
+      "intent": "الرجل من الخلف، ثم الكلمات الثلاث تتشكل من رمل الأرض التي تصفها، والأخيرة تذروها الريح في صمت.",
+      "transitionIn": {
+        "kind": "dissolve",
+        "seconds": 0.4
+      },
+      "padBefore": 0.3,
+      "padAfter": 1.0,
+      "sfx": [],
+      "shots": [
+        {
+          "id": "shot04",
+          "kind": "clip",
+          "src": "nahd-teaser/assets/clips/shot04.mp4",
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "zoom": {
+            "from": 1,
+            "to": 1.05
+          }
+        },
+        {
+          "id": "shot05",
+          "kind": "plate",
+          "image": "nahd-teaser/assets/images/shot05.jpg",
+          "depth": "nahd-teaser/assets/images/shot05.depth.png",
+          "camera": {
+            "from": {
+              "zoom": 1.1,
+              "x": 0.5,
+              "y": 0.5
+            },
+            "to": {
+              "zoom": 1.24,
+              "x": 0.5,
+              "y": 0.6
+            },
+            "easing": "ease"
+          },
+          "parallax": 1,
+          "dust": 0,
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "atWord": 3,
+          "cut": true,
+          "fx": {
+            "sand": 0.15,
+            "wind": 60
+          },
+          "words": [
+            {
+              "text": "المُدْهُن",
+              "style": "sand",
+              "tone": "light",
+              "x": 0.5,
+              "y": 0.2,
+              "size": 150,
+              "atWord": 3,
+              "scatter": false
+            }
+          ]
+        },
+        {
+          "id": "shot06",
+          "kind": "plate",
+          "image": "nahd-teaser/assets/images/shot06.jpg",
+          "depth": "nahd-teaser/assets/images/shot06.depth.png",
+          "camera": {
+            "from": {
+              "zoom": 1.2,
+              "x": 0.56,
+              "y": 0.55
+            },
+            "to": {
+              "zoom": 1.2,
+              "x": 0.44,
+              "y": 0.55
+            },
+            "easing": "ease"
+          },
+          "parallax": 1.3,
+          "dust": 0,
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "atWord": 6,
+          "cut": true,
+          "fx": {
+            "sand": 0.5,
+            "wind": 260
+          },
+          "words": [
+            {
+              "text": "الجِعْثِن",
+              "style": "sand",
+              "tone": "dark",
+              "x": 0.58,
+              "y": 0.26,
+              "size": 150,
+              "atWord": 6,
+              "scatter": false
+            }
+          ]
+        },
+        {
+          "id": "shot07",
+          "kind": "plate",
+          "image": "nahd-teaser/assets/images/shot07.jpg",
+          "depth": "nahd-teaser/assets/images/shot07.depth.png",
+          "camera": {
+            "from": {
+              "zoom": 1.08,
+              "x": 0.5,
+              "y": 0.5
+            },
+            "to": {
+              "zoom": 1.09,
+              "x": 0.5,
+              "y": 0.5
+            },
+            "easing": "ease"
+          },
+          "parallax": 0.3,
+          "dust": 0,
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "atWord": 8,
+          "cut": true,
+          "fx": {
+            "shake": 6
+          },
+          "words": [
+            {
+              "text": "العُسْلُوج",
+              "style": "sand",
+              "tone": "dark",
+              "x": 0.24,
+              "y": 0.4,
+              "size": 150,
+              "atWord": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drought",
+      "title": "الجدب",
+      "paragraphId": "p4",
+      "intent": "اتساع القحط: سهل متشقق يغلي هواؤه فوق الأفق، والراوي يشرح الكلمات وصفًا لا تعريفًا.",
+      "transitionIn": {
+        "kind": "cut",
+        "seconds": 0
+      },
+      "padBefore": 0.2,
+      "padAfter": 0.6,
+      "sfx": [],
+      "shots": [
+        {
+          "id": "shot08",
+          "kind": "plate",
+          "image": "nahd-teaser/assets/images/shot08.jpg",
+          "depth": "nahd-teaser/assets/images/shot08.depth.png",
+          "camera": {
+            "from": {
+              "zoom": 1.25,
+              "x": 0.5,
+              "y": 0.55
+            },
+            "to": {
+              "zoom": 1.1,
+              "x": 0.5,
+              "y": 0.52
+            },
+            "easing": "ease"
+          },
+          "parallax": 0.9,
+          "dust": 0,
+          "grade": {
+            "warmth": 0.65,
+            "contrast": 1.04,
+            "exposure": 0.98,
+            "saturation": 0.72
+          },
+          "credit": "مشهد تمثيلي",
+          "fx": {
+            "heat": 0.9,
+            "horizon": 0.5,
+            "sand": 0.12,
+            "wind": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy",
+      "title": "ما بقي",
+      "paragraphId": "p5",
+      "intent": "الأمانة في جملة واحدة، ثم المفارقة: الصفحة الحقيقية التي حفظت الكلمة، ويد قارئ تخط تحت السطر.",
+      "transitionIn": {
+        "kind": "dust",
+        "seconds": 0.7
+      },
+      "padBefore": 0.3,
+      "padAfter": 0.6,
+      "sfx": [],
+      "shots": [
+        {
+          "id": "nihaya",
+          "kind": "plate",
+          "image": "nahd-teaser/assets/images/nihaya-jathan.jpg",
+          "depth": null,
+          "camera": {
+            "from": {
+              "zoom": 1.12,
+              "x": 0.58,
+              "y": 0.3
+            },
+            "to": {
+              "zoom": 1.36,
+              "x": 0.46,
+              "y": 0.25
+            },
+            "easing": "ease"
+          },
+          "parallax": 0,
+          "dust": 0,
+          "grade": {
+            "warmth": 0.55,
+            "contrast": 1.06,
+            "exposure": 1,
+            "saturation": 0.78
+          },
+          "fx": {
+            "focus": {
+              "from": 7,
+              "to": 0,
+              "seconds": 2.2
+            },
+            "light": {
+              "from": 0.9,
+              "to": 0.6,
+              "strength": 0.25
+            }
+          },
+          "marks": [
+            {
+              "from": [
+                0.462,
+                0.238
+              ],
+              "to": [
+                0.371,
+                0.238
+              ],
+              "atWord": 6,
+              "seconds": 1.4
+            }
+          ],
+          "credit": "النهاية في غريب الحديث لابن الأثير — طبعة قديمة، ج١ ص١٦٥ — ملك عام"
+        }
+      ]
+    },
+    {
+      "id": "title",
+      "title": "العنوان",
+      "paragraphId": null,
+      "minSeconds": 4.5,
+      "intent": "العنوان يُكتب بالحبر على الورق، ثم صمت.",
+      "transitionIn": {
+        "kind": "ink",
+        "seconds": 1.0
+      },
+      "padBefore": 0,
+      "padAfter": 0,
+      "sfx": [],
+      "shots": [
+        {
+          "id": "title-card",
+          "kind": "title",
+          "style": "ink",
+          "title": "وفادة بني نهد",
+          "subtitle": "ما حفظته اللغة",
+          "background": "_shared/textures/parchment.jpg",
+          "depth": null,
+          "camera": {
+            "from": {
+              "zoom": 1.02,
+              "x": 0.5,
+              "y": 0.5
+            },
+            "to": {
+              "zoom": 1.06,
+              "x": 0.5,
+              "y": 0.5
+            },
+            "easing": "ease"
+          },
+          "grade": {
+            "warmth": 0.5,
+            "contrast": 1,
+            "exposure": 1,
+            "saturation": 0.8
+          }
+        }
+      ]
+    }
+  ]
+}

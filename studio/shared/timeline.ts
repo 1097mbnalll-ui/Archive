@@ -26,7 +26,7 @@ export const estimateTake = (p: Paragraph, pace = 1): VoiceTake => {
     const len = (0.14 + letters * 0.056) / pace;
     words.push({ text: w, start: t, end: t + len });
     t += len;
-    if (/[.؟!:]$/.test(w)) t += 0.55;
+    if (/[.؟!:…]$/.test(w)) t += 0.55;
     else if (/[،,؛]$/.test(w)) t += 0.3;
     else t += 0.06;
   }

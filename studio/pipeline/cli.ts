@@ -4,7 +4,7 @@ import { importCommons, searchCommons } from "./images";
 import { PROJECTS } from "./paths";
 import { loadMeta, loadScript, resolve } from "./project";
 import { renderFilm, renderFrame } from "./render";
-import { generateSfx, synthWindBed } from "./sfx";
+import { generateSfx, soundDesign, synthWindBed } from "./sfx";
 import { makeReliefPlate } from "./terrain";
 import { makePaper } from "./textures";
 import { listVoices, voiceParagraph } from "./voice";
@@ -19,6 +19,7 @@ const usage = `commands:
   voice <slug> [paragraphId]    narrate (all paragraphs, or one)
   wind <slug> [seconds]         synthesise the wind bed
   sfx <slug> <name> <seconds> <prompt...>   ElevenLabs sound effect
+  sound-design <slug> [--generate] [--yes]   place (and generate) the effects in sound-design.json
   search <query...>             search Wikimedia Commons
   import <slug> <id> <query...> import first Commons match as asset <id>
   depth <slug> [ids...]         depth maps for image assets
@@ -59,6 +60,9 @@ const main = async () => {
       break;
     case "sfx":
       console.log(await generateSfx(slug, rest[0], rest.slice(2).join(" "), Number(rest[1])));
+      break;
+    case "sound-design":
+      await soundDesign(slug, { generate: rest.includes("--generate"), yes: rest.includes("--yes"), log: console.log });
       break;
     case "search":
       for (const c of await searchCommons([slug, ...rest].join(" "), 12)) console.log(`${c.width}x${c.height}  ${c.license}  ${c.descriptionUrl}`);

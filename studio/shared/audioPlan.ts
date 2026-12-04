@@ -3,7 +3,7 @@ import type { ResolvedProject } from "./types";
 // One description of the soundtrack, used both by the composition (preview)
 // and by the final ffmpeg mix (export), so what you hear is what you get.
 export type AudioCue = {
-  role: "voice" | "sfx" | "ambience" | "music";
+  role: "voice" | "sfx" | "hit" | "ambience" | "music"; // hit: an effect kept clear of the ducking
   src: string; // path under projects/
   fromFrame: number;
   durationInFrames: number | null; // null = play to the end of the file
@@ -23,17 +23,19 @@ export const audioPlan = (rp: ResolvedProject, ambienceFile: string | null): Aud
     for (const c of s.sfx) {
       const local =
         c.atWord !== undefined && s.take
-          ? s.voFrame + Math.round((s.take.words[Math.min(c.atWord, s.take.words.length - 1)]?.start ?? 0) * fps)
-          : Math.round((c.at ?? 0) * fps);
+          ? s.voFrame + Math.round(((s.take.words[Math.min(c.atWord, s.take.words.length - 1)]?.start ?? 0) + (c.offset ?? 0)) * fps)
+          : Math.round(((c.at ?? 0) + (c.offset ?? 0)) * fps);
+      const from = Math.max(0, s.startFrame + local);
+      const duration = c.duration !== undefined ? Math.round(c.duration * fps) : c.loop ? s.durationInFrames - local : null;
       cues.push({
-        role: "sfx",
+        role: c.duck === false ? "hit" : "sfx",
         src: c.file,
-        fromFrame: s.startFrame + local,
-        durationInFrames: c.loop ? s.durationInFrames - local : null,
+        fromFrame: from,
+        durationInFrames: duration,
         volume: c.volume,
         loop: Boolean(c.loop),
-        fadeInSec: c.fadeSec ?? 0,
-        fadeOutSec: c.fadeSec ?? 0,
+        fadeInSec: c.fadeIn ?? c.fadeSec ?? 0,
+        fadeOutSec: c.fadeOut ?? c.fadeSec ?? 0,
       });
     }
   }

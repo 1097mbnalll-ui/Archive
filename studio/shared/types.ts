@@ -49,12 +49,66 @@ export type CameraMove = {
 
 export type TransitionKind = "cut" | "dissolve" | "ink" | "dust" | "dip";
 
+/** Living layers laid over a plate or clip: wind-borne sand, drifting haze, heat shimmer, moving light. */
+export type ShotFx = {
+  sand?: number; // 0..1 density of wind-borne sand
+  wind?: number; // px/s, positive blows towards the left
+  haze?: number; // 0..1 drifting ground haze
+  heat?: number; // 0..1 heat shimmer above the horizon
+  horizon?: number; // 0..1 from the top, where the shimmer fades out
+  light?: { from: number; to: number; strength: number }; // a soft band of light sweeping across (x 0..1)
+  shake?: number; // px of hand-held tremor (a gust shaking the frame)
+  focus?: { from: number; to: number; seconds?: number }; // blur in px at start and end (a focus pull), over `seconds` (default: the whole shot)
+};
+
+/**
+ * A word set into the picture as motion graphics: grains of sand gather into
+ * the calligraphy, or ink is laid down; it may scatter again on the wind.
+ */
+export type WordFx = {
+  text: string;
+  gloss?: string;
+  atWord?: number;
+  style: "sand" | "ink";
+  /** light letters over a dark picture, or dark letters over a pale one */
+  tone?: "light" | "dark";
+  x: number; // centre, 0..1 of the frame
+  y: number;
+  size: number; // px at 1080p
+  scatterAtWord?: number; // the sand blows away at this word (default: end of shot)
+  scatter?: boolean; // false: the word stays until the cut
+};
+
+type ShotBase = {
+  id: string;
+  /** Starts at this word of the paragraph (0-based); first shot starts with the scene. */
+  atWord?: number;
+  /** Hard cut into this shot instead of the default short cross-fade. */
+  cut?: boolean;
+  fx?: ShotFx;
+  words?: WordFx[];
+  credit?: string;
+};
+
 export type Shot =
+  | (ShotBase & {
+      kind: "clip";
+      /** A generated (illustrative) or licensed video clip. */
+      src: string;
+      trimSeconds?: number;
+      playbackRate?: number;
+      zoom?: { from: number; to: number };
+      grade?: { warmth: number; contrast: number; exposure: number; saturation?: number };
+    })
   | {
       id: string;
       kind: "plate";
-      /** Starts at this word of the paragraph (0-based); first shot starts with the scene. */
       atWord?: number;
+      cut?: boolean;
+      fx?: ShotFx;
+      words?: WordFx[];
+      /** Pen strokes under lines of the pictured page, in image coordinates (0..1); `from` is the right end. */
+      marks?: { from: [number, number]; to: [number, number]; atWord?: number; seconds?: number }[];
       image: string;
       depth?: string | null;
       camera: CameraMove;
@@ -104,21 +158,34 @@ export type Shot =
       id: string;
       kind: "title";
       atWord?: number;
+      cut?: boolean;
       title: string;
       subtitle?: string;
       background?: string | null;
       depth?: string | null;
       camera?: CameraMove;
+      /** "ink": the title is written in ink on the (paper) background. */
+      style?: "light" | "ink";
+      grade?: { warmth: number; contrast: number; exposure: number; saturation?: number };
+      fx?: ShotFx;
     };
 
 export type SfxCue = {
   file: string;
-  /** Seconds from scene start, or anchored to a word. */
+  /** Seconds from scene start, or anchored to a word (plus `offset` seconds). */
   at?: number;
   atWord?: number;
+  offset?: number;
   volume: number;
   loop?: boolean;
   fadeSec?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+  /** Seconds to play; default: the whole file (or the rest of the scene when looping). */
+  duration?: number;
+  /** false: a hit that must not be pushed down under the narrator. */
+  duck?: boolean;
+  id?: string;
 };
 
 export type Scene = {

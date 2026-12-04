@@ -18,8 +18,15 @@ uniform sampler2D img; uniform sampler2D dep;
 uniform vec2 imgSize; uniform vec2 viewSize;
 uniform float zoom; uniform vec2 focus; uniform vec2 shift; uniform float dolly; uniform float parallax;
 uniform vec4 grade; // warmth, contrast, exposure, saturation
+uniform vec3 heat; // strength, horizon (0..1 from top), time in seconds
 void main(){
   vec2 vu = vec2(v.x, 1.0 - v.y);
+  if (heat.x > 0.0) {
+    // air boiling over hot ground: strongest in a band around the horizon
+    float band = exp(-pow((vu.y - heat.y) / 0.085, 2.0));
+    vu.x += heat.x * band * (0.0022 * sin(vu.y * 460.0 + heat.z * 8.0) + 0.0012 * sin(vu.y * 190.0 - heat.z * 5.1 + vu.x * 9.0));
+    vu.y += heat.x * band * 0.0009 * sin(vu.x * 300.0 + heat.z * 6.3);
+  }
   float ia = imgSize.x/imgSize.y, va = viewSize.x/viewSize.y;
   vec2 sc = va > ia ? vec2(1.0, ia/va) : vec2(va/ia, 1.0);
   sc /= zoom;
@@ -79,9 +86,10 @@ export const DepthPlate: React.FC<{
   parallax: number;
   durationInFrames: number;
   grade?: { warmth: number; contrast: number; exposure: number; saturation?: number };
-}> = ({ src, depth, camera, parallax, durationInFrames, grade }) => {
+  heat?: { strength: number; horizon: number };
+}> = ({ src, depth, camera, parallax, durationInFrames, grade, heat }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<GLState | null>(null);
   const [handle] = useState(() => delayRender(`plate ${src}`));
@@ -157,10 +165,11 @@ export const DepthPlate: React.FC<{
     gl.uniform1f(u("parallax"), parallax);
     const g = grade ?? { warmth: 0.6, contrast: 1.05, exposure: 1, saturation: 0.8 };
     gl.uniform4f(u("grade"), g.warmth, g.contrast, g.exposure, g.saturation ?? 0.8);
+    gl.uniform3f(u("heat"), heat?.strength ?? 0, heat?.horizon ?? 0.4, frame / fps);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     release();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, frame, width, height, camera, parallax, durationInFrames, grade]);
+  }, [state, frame, width, height, camera, parallax, durationInFrames, grade, heat, fps]);
 
   return (
     <AbsoluteFill>

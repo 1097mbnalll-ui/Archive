@@ -5,3 +5,5 @@ web/dist
 projects/*/audio/vo/*.tmp
 # synthesised beds are regenerated with: npm run pipe -- wind <slug>
 projects/*/audio/ambience/*.wav
+# raw image candidates stay out of git; the chosen ones live in assets/images
+projects/*/assets/candidates/
