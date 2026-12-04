@@ -153,7 +153,7 @@ export const ImagesTab: React.FC = () => {
           <h2>رفع صورة</h2>
           <div className="spacer" />
           <div className="col">
-            <input type="file" accept="image/*" onChange={(e) => setUp({ ...up, file: e.target.files?.[0] ?? null, id: up.id || suggestId(e.target.files?.[0]?.name ?? "") })} />
+            <input key={up.file ? "picked" : "empty"} type="file" accept="image/*" onChange={(e) => setUp({ ...up, file: e.target.files?.[0] ?? null, id: up.id || suggestId(e.target.files?.[0]?.name ?? "") })} />
             <div className="fields">
               <label className="field">
                 المعرّف
