@@ -182,7 +182,7 @@ function parseLL(t){
 }
 // موقع من نص فيه رابط أو إحداثيات: {ll} أو {link} لرابط مختصر ما فيه إحداثيات
 function locOf(t){
-  t=digits(t);const u=(t.match(/https?:\/\/[^\s<>"']+/g)||[]).find(x=>MAPHOST.test(x)||parseLL(x));
+  t=digits(t);const u=(t.match(/https?:\/\/[^\s<>"']+/gi)||[]).find(x=>MAPHOST.test(x)||parseLL(x));
   const ll=parseLL(u||t);if(ll)return{ll};if(u)return{link:u};return null;
 }
 function normPhone(p,loose){
@@ -199,7 +199,7 @@ const ORD=/(?:#|طلب(?:ية)?\s*(?:رقم)?|رقم\s*الطلب|شحنة|بو�
 
 function cleanBits(text){
   // يطلع الاسم والحي ورقم الطلب من النص بعد حذف الروابط والأرقام والإحداثيات
-  let t=text.replace(/https?:\/\/\S+/g,' ').replace(COORD,' ').replace(PH,' ');
+  let t=text.replace(/https?:\/\/\S+/gi,' ').replace(COORD,' ').replace(PH,' ');
   let ord='';const om=t.match(ORD);if(om){ord=om[1];t=t.replace(om[0],' ')}
   t=t.replace(/(?<![\p{L}])(?:الموقع|موقعي|موقع|لوكيشن|location|الجوال|جوال|رقم|الاسم|اسم|العميل|name|phone|mobile)(?![\p{L}])\s*[:：]?|📍|<[^>]*>|\(.*?محذوف.*?\)/giu,' ');
   const parts=t.split(/[\n|,،;\t:]+/).map(x=>x.replace(/\s+/g,' ').replace(/^[\s\-–—_.*•]+|[\s\-–—_.*•]+$/g,'').trim()).filter(x=>x&&/[\p{L}]{2}/u.test(x)&&x.length<60);
@@ -209,41 +209,64 @@ function cleanBits(text){
   return{ord,area,name:parts[0]||'',note:parts.slice(1,3).join('، ')};
 }
 // يقرأ أي نص: يجمع كل رقم جوال مع أقرب موقع له
+// وقت رسالة الواتساب بالثواني، عشان نربط الرقم بالموقع اللي انرسل معه في نفس اللحظة
+function tsOf(h){const m=h.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|ص|م)?/i);if(!m)return null;let H=+m[1];if(m[4]){H%=12;if(/pm|م/i.test(m[4]))H+=12}
+  return{t:H*3600+ +m[2]*60+ +(m[3]||0),sec:m[3]!=null,day:(h.match(/\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}/)||[''])[0]}}
+const PLACE=/^\s*([^()\n:]{3,80}?)\s*\(([^)]{3,160})\)\s*:\s*https?:\/\/\S+\s*$/i;
 function parseText(raw){
-  const lines=digits(raw).split(/\r?\n/);const ev=[];
-  lines.forEach((ln,li)=>{
-    const head=ln.match(WAHEAD);const sender=head?head[1].trim():'';const hb=head?head[0].length:0;
-    let body=ln.slice(hb);
-    const found=[],add=(at,len,k,v)=>found.push({at:at+hb,end:at+hb+len,k,v});
-    for(const m of body.matchAll(/https?:\/\/[^\s<>"']+/g)){const l=locOf(m[0]);if(l)add(m.index,m[0].length,'l',l)}
-    const noUrl=body.replace(/https?:\/\/\S+/g,m=>' '.repeat(m.length));
+  // نقسم النص لرسائل: رسالة الواتساب ممكن تكون كذا سطر، والنص العادي كل سطر وحده
+  const units=[];let lastWA=null;
+  digits(raw).split(/\r?\n/).forEach(ln=>{
+    const head=ln.match(WAHEAD);
+    if(head){lastWA={sender:head[1].trim(),ts:tsOf(head[0]),text:ln.slice(head[0].length),wa:true};units.push(lastWA)}
+    else if(lastWA){if(ln.trim())lastWA.text+='\n'+ln}
+    else units.push({text:ln,wa:false,sender:'',ts:null});
+  });
+  const ev=[];
+  units.forEach((u,ui)=>{
+    const body=u.text,found=[],add=(at,len,k,v)=>found.push({at,end:at+len,k,v});
+    for(const m of body.matchAll(/https?:\/\/[^\s<>"']+/gi)){const l=locOf(m[0]);if(l)add(m.index,m[0].length,'l',l)}
+    const noUrl=body.replace(/https?:\/\/\S+/gi,m=>' '.repeat(m.length));
     for(const m of noUrl.matchAll(COORD))add(m.index,m[0].length,'l',{ll:parseLL(m[0])});
-    const sp=sender.match(PH);if(sp)found.push({at:0,end:0,k:'p',v:normPhone(sp[0])});
+    // مكان مشارك بالاسم بدون إحداثيات (مثل: مركز شرطة الصحافة (شارع العليا…): رابط)
+    if(!found.some(f=>f.k==='l')){const pm=body.match(PLACE);if(pm)add(0,body.length,'l',{link:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(pm[1]+' '+pm[2]),place:pm[1]})}
+    const sp=u.sender.match(PH);if(sp)found.push({at:0,end:0,k:'p',v:normPhone(sp[0])});
     for(const m of noUrl.replace(COORD,m=>' '.repeat(m.length)).matchAll(PH))add(m.index,m[0].length,'p',normPhone(m[0]));
     for(const m of noUrl.matchAll(new RegExp(ORD.source,'gi')))add(m.index,m[0].length,'o',m[1]);
     const sph=sp?normPhone(sp[0]):'';
-    found.sort((a,b)=>a.at-b.at).forEach(f=>ev.push({...f,li,sph,wa:!!head,sender:sp?'':sender}));
+    found.sort((a,b)=>a.at-b.at).forEach(f=>ev.push({...f,ui,sph}));
   });
-  // نمشي على الأرقام والمواقع بالترتيب: كل رقم ياخذ الموقع اللي جنبه، حتى لو كلها في سطر واحد
+  // نمشي على الأرقام والمواقع بالترتيب: كل رقم ياخذ الموقع اللي جنبه.
+  // في الواتساب: إذا بين رسالتين أكثر من 5 ثواني فهم طردين مختلفين، حتى لو واحد منهم ناقص
   const recs=[];let cur=null;
   const close=()=>{if(cur){recs.push(cur);cur=null}};
   ev.forEach(e=>{
-    const key=e.k==='p'?'phone':e.k==='o'?'ord':'loc';
-    // نفس العميل كرر رقمه أو أرسل موقع جديد: نكمل على نفس الطرد (آخر موقع هو المعتمد)
+    const key=e.k==='p'?'phone':e.k==='o'?'ord':'loc',u=units[e.ui];
     const same=cur&&((key==='phone'&&cur.phone===e.v)||(key==='loc'&&e.sph&&e.sph===cur.phone));
-    if(cur&&cur[key]&&!same)close();
+    const gap=cur&&cur.ts&&u.ts&&(cur.ts.day!==u.ts.day||Math.abs(u.ts.t-cur.ts.t)>(u.ts.sec?5:60));
+    if(cur&&((cur[key]&&!same)||gap))close();
     if(!cur){const pr=recs[recs.length-1];
-      cur=pr&&pr.lastLi===e.li?{fromLi:e.li,fromPos:pr.lastEnd}:{fromLi:pr?pr.lastLi+1:0,fromPos:0};cur.sender='';cur.wa=false}
-    if(e.wa)cur.wa=true;
+      cur=pr&&pr.lastU===e.ui?{fromU:e.ui,fromPos:pr.lastEnd}:{fromU:pr?pr.lastU+1:0,fromPos:0};cur.us=new Set()}
+    cur.us.add(e.ui);if(u.ts)cur.ts=u.ts;
     if(key==='loc')cur.loc=e.v;else cur[key]=e.v;
-    cur.lastLi=e.li;cur.lastEnd=Math.max(e.end,cur.lastLi===e.li&&cur.lastEnd||0);if(e.sender&&!cur.sender)cur.sender=e.sender;
+    cur.lastEnd=cur.lastU===e.ui?Math.max(e.end,cur.lastEnd):e.end;cur.lastU=e.ui;
   });
   close();
-  // نص كل طرد: من نهاية اللي قبله إلى آخر شي له (الاسم يكون قبل الرقم أو في السطر اللي فوقه)
-  recs.forEach((r,i)=>{const n=recs[i+1],endPos=n&&n.fromLi===r.lastLi?r.lastEnd:Infinity;
-    r.text=lines.slice(r.fromLi,r.lastLi+1).map((l,k)=>{const li=r.fromLi+k;return l.slice(li===r.fromLi?r.fromPos:0,li===r.lastLi?endPos:undefined)}).join('\n')});
-  return recs.map(r=>{const b=cleanBits(r.text);const chat=r.wa;// في رسائل الواتساب الكلام دردشة، فما ناخذ منه اسم
-    return mk({phone:r.phone||'',ord:r.ord||b.ord,name:r.sender||(chat?'':b.name),area:b.area,note:chat?'':b.note,...(r.loc||{})})});
+  // اسم المرسل نعتبره اسم العميل بس إذا ما أرسل أرقام عملاء مختلفين (يعني مو موزّع يحوّل الطلبات)
+  const per={};recs.forEach(r=>{const sn=units[r.lastU].sender;if(sn&&r.phone)(per[sn]=per[sn]||new Set()).add(r.phone)});
+  return recs.map((r,i)=>{
+    const us=[...r.us].map(k=>units[k]),wa=us.some(u=>u.wa),n=recs[i+1];
+    let text;
+    if(wa)text=us.map(u=>u.text.replace(PLACE,'$1')).join('\n');// في الواتساب ناخذ نص رسائل الطرد نفسها بس (العنوان والملاحظات)
+    else{const endPos=n&&n.fromU===r.lastU?r.lastEnd:Infinity;
+      text=units.slice(r.fromU,r.lastU+1).map((u,k)=>{const ui=r.fromU+k;return u.text.slice(ui===r.fromU?r.fromPos:0,ui===r.lastU?endPos:undefined)}).join('\n')}
+    const b=cleanBits(text);
+    const sn=us.map(u=>u.sender).find(Boolean)||'',snPh=sn.match(PH);
+    const name=wa?(!snPh&&sn&&(per[sn]?.size||0)<2?sn:''):b.name;
+    const note=(wa?[r.loc?.place||'',b.name,b.note]:[r.loc?.place&&r.loc.place!==b.name?r.loc.place:'',b.note]).filter((x,j,a)=>x&&a.indexOf(x)===j).join('، ').slice(0,160);
+    const loc=r.loc?{ll:r.loc.ll,link:r.loc.link}:{};
+    return mk({phone:r.phone||'',ord:r.ord||b.ord,name,area:b.area,note,...loc});
+  });
 }
 function mk(o){return{id:newId(),done:false,ord:o.ord||'',name:o.name||'',phone:o.phone||'',area:o.area||'',note:o.note||'',ll:o.ll||null,link:o.link||''}}
 
@@ -288,7 +311,7 @@ function showPV(){
     return`<div class="pv" data-i="${i}"><div><b>${esc(r.name||ex?.name||'بدون اسم')}</b> ${r.ord?`<span class="small">طلب ${esc(r.ord)}</span>`:''} ${r.phone?`<span class="ph">${esc(r.phone)}</span>`:''}
       ${r.area?`<span class="small">${esc(r.area)}</span>`:''}<br>
       ${ex?`<span class="chip up">${r.ll&&!ex.ll?'يضيف الموقع لطرد موجود':'يحدّث طرد موجود'}</span> `:''}
-      ${r.ll?'<span class="chip ok">موقع ✓</span>':r.link?'<span class="chip no">رابط مختصر</span>':has?'':'<span class="chip no">بدون موقع</span>'}</div>
+      ${r.ll?'<span class="chip ok">موقع ✓</span>':r.link?`<span class="chip no">${r.link.includes('/maps/search/')?'مكان بالاسم':'رابط مختصر'}</span>`:has?'':'<span class="chip no">بدون موقع</span>'}</div>
       <button class="x" data-x="${i}" aria-label="شيل">✕</button>
       ${!has?`<div class="fix"><input class="ltr" data-fix="${i}" placeholder="الصق موقعه هنا (اختياري)"></div>`:''}</div>`}).join('');
   const nl=PV.filter(r=>!r.ll).length;
@@ -349,7 +372,7 @@ function card(s,i,isNext,prevLL){
   <div class="num">${s.done?'✓':s.ll?i+1:'؟'}</div>
   <div class="nm">${esc(s.name||'بدون اسم')}${s.ord?` <span class="small">· طلب ${esc(s.ord)}</span>`:''}</div>
   <div class="meta">${s.phone?`<span class="ph">${esc(s.phone)}</span>`:''}${s.area?`<span>${esc(s.area)}</span>`:''}${dist?`<span>${isNext?'من نقطتك':'من اللي قبله'}: ${dist}</span>`:''}${s.note?`<span>${esc(s.note)}</span>`:''}</div>
-  ${s.done?'':!s.ll?`<div class="warn">${s.link?'رابط مختصر: الملاحة تفتحه، بس ما يدخل في الترتيب. افتحه وانسخ الرابط الطويل أو الإحداثيات والصقها هنا.':'ما عندك موقعه. اطلبه بالواتساب، ولما يرسله الصقه هنا:'}</div>
+  ${s.done?'':!s.ll?`<div class="warn">${s.link?(s.link.includes('/maps/search/')?'موقع بالاسم بدون إحداثيات: الملاحة تبحث عنه، بس ما يدخل في الترتيب. لو عندك الإحداثيات الصقها هنا.':'رابط مختصر: الملاحة تفتحه، بس ما يدخل في الترتيب. افتحه وانسخ الرابط الطويل أو الإحداثيات والصقها هنا.'):'ما عندك موقعه. اطلبه بالواتساب، ولما يرسله الصقه هنا:'}</div>
   <div class="fix"><input class="ltr" data-loc="${esc(s.id)}" placeholder="الصق الموقع هنا" aria-label="موقع ${esc(s.name)}"></div>`:''}
   ${s.done?'':`<div class="acts">
     ${wa?`<a class="btn wa" href="${wa}" target="_blank" rel="noopener">${s.ll||s.link?'واتساب':'اطلب الموقع'}</a>`:'<button disabled>واتساب</button>'}
