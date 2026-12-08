@@ -32,7 +32,13 @@ button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visib
 .wa{background:var(--wa);border-color:var(--wa);color:#fff}
 .ghost{background:transparent}
 .fig{position:relative;height:300px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:6px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig>svg,#lmap{position:absolute;inset:0;width:100%;height:100%}
+.fig{height:360px}
+.where{border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;font-weight:600;background:var(--card);border:1px solid var(--line)}
+.where.bad{background:#fff1e8;color:#9a3412;border-color:#fdba74}:root[data-theme=dark] .where.bad{background:#3a1d0c;color:#ffb88a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .where.bad{background:#3a1d0c;color:#ffb88a}}
+.where.good{border-color:var(--ok)}
+.pin{display:grid;place-items:center;border-radius:50%;color:#fff;font:700 12px/1 "IBM Plex Sans Arabic",sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.me{width:18px;height:18px;border-radius:50%;background:#2b7de9;border:3px solid #fff;box-shadow:0 0 0 6px #2b7de944}
 .hint{font-size:13px;color:var(--mut);margin:4px 2px 14px}
 .stop{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px}
 .stop.next{border:2px solid var(--org)}
@@ -71,7 +77,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
 .pv .fix{grid-column:1/-1}
 .sum{font-weight:600;margin:10px 0 4px}
 .drop{outline:3px dashed var(--org);outline-offset:-6px}
-@media(max-width:600px){h1{font-size:26px}.stat b{font-size:24px}.row2,.ways{grid-template-columns:minmax(0,1fr)}.fig{height:240px}}
+@media(max-width:600px){.fig{height:320px}h1{font-size:26px}.stat b{font-size:24px}.row2,.ways{grid-template-columns:minmax(0,1fr)}.fig{height:240px}}
 @media(prefers-reduced-motion:no-preference){.stop.next{animation:pulse 1.6s ease-out 1}@keyframes pulse{from{box-shadow:0 0 0 0 #ff6b1a88}to{box-shadow:0 0 0 14px #ff6b1a00}}}
 </style>
 </head>
@@ -89,9 +95,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
 
 <main><div class="wrap">
   <div class="bar">
-    <button class="pri" id="bImp">+ إضافة طرود</button>
-    <button id="bSort">رتّب الأقرب فالأقرب</button>
-    <button id="bGps">رتّب من موقعي الحالي</button>
+    <button class="pri" id="bGps">رتّب من مكاني الحين</button>
+    <button id="bImp">+ إضافة طرود</button>
     <button id="bShare" class="ghost">انسخ رابط القائمة</button>
   </div>
 
@@ -134,7 +139,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
     </form>
   </section>
 
-  <div class="fig"><svg id="map" role="img" aria-label="رسم المسار"></svg></div>
+  <div id="where" class="where" role="status"></div>
+  <div class="fig"><svg id="map" role="img" aria-label="رسم المسار"></svg><div id="lmap" hidden></div></div>
   <p class="hint" id="hint"></p>
   <div class="bar"><a class="btn" id="bGmap" target="_blank" rel="noopener" hidden>افتح أول 9 طرود في قوقل ماب بالترتيب</a></div>
 
@@ -363,27 +369,42 @@ async function fetchMatrix(points){
     try{localStorage.setItem(KEY+'-mx',JSON.stringify(MX))}catch(e){}
     return true}finally{clearTimeout(tm)}
 }
-// الأقرب فالأقرب، ثم تحسين: قلب المقاطع (2-opt) ونقل الطرد لمكان أفضل، عشان ما ترجع لمكان مريت عليه
+// الأقرب فالأقرب: أول طرد هو الأقرب لمكانك، وبعده الأقرب للي قبله… (بوقت السواقة على الطرق)
 function order(start,pts){
   if(pts.length<2&&!start)return pts;
-  const P=[...(start?[start]:[]),...pts.map(p=>p.ll)],n=P.length,M=P.map(a=>P.map(b=>C(a,b)));// نحسب الأوقات مرة وحدة
-  const cost=r=>{let L=0;for(let k=1;k<r.length;k++)L+=M[r[k-1]][r[k]];return L};
-  const solve=first=>{// first: رقم أول نقطة (ثابتة)
-    const left=new Set([...Array(n).keys()].filter(i=>i!==first)),r=[first];
-    while(left.size){const c=r[r.length-1];let bi=-1,bd=1e18;for(const i of left)if(M[c][i]<bd){bd=M[c][i];bi=i}r.push(bi);left.delete(bi)}
-    let best=cost(r),better=true,guard=0;
-    while(better&&guard++<60){better=false;
-      for(let i=1;i<n-1;i++)for(let k=i+1;k<n;k++){const t=[...r.slice(0,i),...r.slice(i,k+1).reverse(),...r.slice(k+1)];const L=cost(t);if(L<best-1e-9){r.splice(0,n,...t);best=L;better=true}}
-      for(let i=1;i<n;i++)for(let k=1;k<n;k++){if(k===i)continue;const t=r.slice();const[m]=t.splice(i,1);t.splice(k,0,m);const L=cost(t);if(L<best-1e-9){r.splice(0,n,...t);best=L;better=true}}
-    }
-    return{r,best};
-  };
+  const P=[...(start?[start]:[]),...pts.map(p=>p.ll)],n=P.length,M=P.map(a=>P.map(b=>C(a,b)));
+  const greedy=first=>{const left=new Set([...Array(n).keys()].filter(i=>i!==first)),r=[first];let L=0;
+    while(left.size){const c=r[r.length-1];let bi=-1,bd=1e18;for(const i of left)if(M[c][i]<bd){bd=M[c][i];bi=i}r.push(bi);left.delete(bi);L+=bd}return{r,L}};
   let res;
-  if(start)res=solve(0);
-  else{res=null;for(let i=0;i<n;i++){const x=solve(i);if(!res||x.best<res.best)res=x}}// بدون موقعك: نجرب نبدأ من كل طرد
+  if(start)res=greedy(0);
+  else{res=null;for(let i=0;i<n;i++){const x=greedy(i);if(!res||x.L<res.L)res=x}}// ما نعرف مكانك: نبدأ من طرف المجموعة
   return res.r.filter(i=>!start||i>0).map(i=>pts[i-(start?1:0)]);
 }
-function startPoint(){return S.start||parseLL(S.wh)}
+if(Array.isArray(S.start))S.start={ll:S.start,src:'old',at:0};// نسخة قديمة
+function startPoint(){return S.start?.ll||parseLL(S.wh)}
+const FRESH=20*60e3;// موقعك يعتبر قديم بعد 20 دقيقة
+let gps='';// wait | ok | denied | fail
+function here(timeout){return new Promise((ok,no)=>{if(!navigator.geolocation)return no({code:0});
+  try{navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),no,{enableHighAccuracy:true,timeout:timeout||12000,maximumAge:20000})}catch(e){no({code:0})}})}
+async function sortFromMe(quiet){
+  gps='wait';showWhere();$('bGps').textContent='جاري تحديد مكانك…';
+  try{const ll=await here();S.start={ll,src:'gps',at:Date.now()};gps='ok';resort();if(!quiet)toast('ترتّبت من مكانك الحين',null)}
+  catch(e){gps=e&&e.code===1?'denied':'fail';
+    if(S.start&&Date.now()-S.start.at>FRESH)S.start=null;// ما نرتب من مكان قديم
+    resort()}
+  finally{$('bGps').textContent='رتّب من مكاني الحين'}
+}
+function ago(t){const m=Math.round((Date.now()-t)/60e3);return m<1?'الحين':m<60?`قبل ${m} دقيقة`:`قبل ${Math.round(m/60)} ساعة`}
+function showWhere(){
+  const w=$('where'),st=S.start,has=S.stops.some(s=>!s.done&&s.ll);let t='',bad=false;
+  if(!has){w.hidden=true;return}w.hidden=false;
+  if(gps==='wait')t='جاري تحديد مكانك عشان أرتب من عندك…';
+  else if(st&&st.src==='gps'&&Date.now()-st.at<FRESH)t=`الترتيب يبدأ من مكانك (تحدّد ${ago(st.at)}). طرد 1 هو الأقرب لك.`;
+  else if(st&&st.src==='done'&&Date.now()-st.at<FRESH)t=`الترتيب يبدأ من آخر طرد سلّمته (${ago(st.at)}). لو تحركت اضغط «رتّب من مكاني الحين».`;
+  else{bad=true;t=gps==='denied'?'الجوال ما سمح بمعرفة مكانك، فالترتيب مو من عندك. اسمح للموقع في إعدادات المتصفح، وافتح الرابط في Safari أو Chrome مو من داخل الواتساب، ثم اضغط «رتّب من مكاني الحين».'
+    :'ما أعرف مكانك الحين، فالترتيب مو من عندك. اضغط «رتّب من مكاني الحين» واسمح بالموقع.'}
+  w.textContent=t;w.className='where'+(bad?' bad':' good');
+}
 let sortRun=0;
 function resort(from){
   if(from)S.start=from;
@@ -392,9 +413,9 @@ function resort(from){
   doSort();
   const run=++sortRun,st=startPoint(),pts=[...(st?[st]:[]),...S.stops.filter(s=>!s.done&&s.ll).map(s=>s.ll)];
   if(pts.length<2)return;
-  if(MX&&pts.every(p=>MX.ix[kk(p)]!=null)){roadState='ok';render();return}
+  if(MX&&pts.every(p=>MX.ix[kk(p)]!=null)){roadState='ok';render();fetchRoute();return}
   roadState='wait';render();
-  fetchMatrix(pts).then(got=>{if(run!==sortRun)return;roadState='ok';if(got){doSort();toast('ترتّبت حسب الطرق الفعلية',null)}else render()})
+  fetchMatrix(pts).then(got=>{if(run!==sortRun)return;roadState='ok';if(got)doSort();else render();fetchRoute()})
     .catch(()=>{if(run!==sortRun)return;roadState='fail';render()});
 }
 function gmapsRoute(){
@@ -429,12 +450,45 @@ function render(){
   $('doneList').innerHTML=done.map((s,i)=>card(s,i,false,null)).join('');
   $('doneBox').hidden=!done.length;$('doneSum').textContent=`تم التسليم (${done.length})`;
   $('sLeft').textContent=pend.length;$('sDone').textContent=done.length;$('sKm').textContent=tot.toFixed(1);$('sMin').textContent=Math.round(mins);$('sKmL').textContent=allRoad&&tot?'كم بالطريق':'كم تقريبًا';
-  $('hint').textContent=roadState==='wait'?'جاري حساب الطرق الفعلية…':allRoad&&tot?'الترتيب والمسافات حسب الطرق الفعلية بالسيارة (خرائط OpenStreetMap). الرسم يبين الترتيب بس.':roadState==='fail'?'ما قدرت أوصل لخدمة الطرق، فالترتيب تقريبي بالمسافة المستقيمة. اضغط «رتّب» مرة ثانية لما يكون عندك نت.':'الرسم والترتيب تقريبي بالمسافة المستقيمة.';
+  $('hint').textContent=roadState==='wait'?'جاري حساب الطرق الفعلية…':allRoad&&tot?'المسافات والأوقات حسب الطرق الفعلية بالسيارة (خرائط OpenStreetMap). اضغط رقم على الخريطة يوديك لبطاقته.':roadState==='fail'?'ما قدرت أوصل لخدمة الطرق، فالترتيب تقريبي بالمسافة المستقيمة. اضغط «رتّب» مرة ثانية لما يكون عندك نت.':'الرسم والترتيب تقريبي بالمسافة المستقيمة.';
   const g=gmapsRoute();$('bGmap').hidden=!g;if(g)$('bGmap').href=g;$('sNoLoc').textContent=pend.filter(s=>!s.ll).length;
-  draw();
+  showWhere();draw();
 }
 const svg=$('map');
+/* ---------- خريطة حقيقية: شوارع OpenStreetMap، والبيوت بأرقامها، ومكانك نقطة زرقاء ---------- */
+let LM=null,LG=null,fitKey='',RG=null;
+function loadLeaflet(){
+  const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.append(c);
+  const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+  sc.onload=()=>{try{$('lmap').hidden=false;svg.style.display='none';
+    const m=L.map('lmap',{zoomControl:true});let tiles=false;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).on('tileload',()=>{tiles=true}).addTo(m);
+    m.setView([24.8,46.65],11);LM=m;LG=L.layerGroup().addTo(m);draw();
+    setTimeout(()=>{if(!tiles){LM=null;$('lmap').hidden=true;svg.style.display='';draw()}},9000);// الخريطة ما تحمّلت: نرجع للرسم
+  }catch(e){LM=null;$('lmap').hidden=true;svg.style.display=''}};
+  document.head.append(sc);
+}
+function drawMap(){
+  LG.clearLayers();const st=startPoint(),pend=S.stops.filter(s=>!s.done&&s.ll),done=S.stops.filter(s=>s.done&&s.ll);
+  const seq=[...(st?[st]:[]),...pend.map(s=>s.ll)],key=seq.map(kk).join(';');
+  const line=RG&&RG.key===key?RG.coords:seq;
+  if(line.length>1)L.polyline(line,{color:'#ff6b1a',weight:4,opacity:.85}).addTo(LG);
+  done.forEach(s=>L.circleMarker(s.ll,{radius:6,color:'#fff',weight:2,fillColor:'#1fa855',fillOpacity:.85}).addTo(LG));
+  pend.forEach((s,i)=>{const z=i?26:34;L.marker(s.ll,{zIndexOffset:i?-i:1000,icon:L.divIcon({className:'',iconSize:[z,z],iconAnchor:[z/2,z/2],html:`<div class="pin" style="width:${z}px;height:${z}px;background:${i?'#0d2a4a':'#ff6b1a'}">${i+1}</div>`})})
+    .on('click',()=>{const c=document.querySelector(`.stop[data-id="${CSS.escape(s.id)}"]`);if(c)c.scrollIntoView({behavior:'smooth',block:'center'})}).addTo(LG)});
+  if(st)L.marker(st,{zIndexOffset:500,icon:L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:'<div class="me"></div>'})}).addTo(LG);
+  const all=[...seq,...done.map(s=>s.ll)],fk=all.map(kk).sort().join(';');
+  if(all.length&&fk!==fitKey){fitKey=fk;LM.fitBounds(L.latLngBounds(all),{padding:[30,30],maxZoom:16})}
+}
+// شكل الطريق الفعلي على الشوارع بالترتيب
+async function fetchRoute(){
+  if(!LM)return;const st=startPoint(),seq=[...(st?[st]:[]),...S.stops.filter(s=>!s.done&&s.ll).map(s=>s.ll)];if(seq.length<2)return;
+  const key=seq.map(kk).join(';');if(RG&&RG.key===key)return;
+  try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+seq.slice(0,90).map(p=>(+p[1]).toFixed(6)+','+(+p[0]).toFixed(6)).join(';')+'?overview=full&geometries=geojson');
+    const j=await r.json();if(j.code!=='Ok')return;RG={key,coords:j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])};draw()}catch(e){}
+}
 function draw(){
+  if(LM){drawMap();return}
   const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
   const st=startPoint(),pend=S.stops.filter(s=>!s.done&&s.ll),done=S.stops.filter(s=>s.done&&s.ll);
   const all=[...(st?[st]:[]),...pend.map(s=>s.ll),...done.map(s=>s.ll)];
@@ -448,7 +502,7 @@ function draw(){
   let h=`<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6b1a"/></marker></defs>`;
   h+=done.map(s=>{const[x,y]=P(s.ll);return`<circle cx="${x}" cy="${y}" r="6" fill="#1fa855" opacity=".55"/>`}).join('');
   if(seq.length>1)h+=`<polyline points="${seq.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#ff6b1a" stroke-width="3" stroke-linejoin="round" marker-mid="url(#ar)" opacity=".9"/>`;
-  if(st){const[x,y]=P(st);h+=`<rect x="${x-9}" y="${y-9}" width="18" height="18" rx="4" fill="#0d2a4a" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y-14}" text-anchor="middle" font-size="12" fill="currentColor">${S.start?'أنت':'المستودع'}</text>`}
+  if(st){const[x,y]=P(st);h+=`<rect x="${x-9}" y="${y-9}" width="18" height="18" rx="4" fill="#0d2a4a" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y-14}" text-anchor="middle" font-size="12" fill="currentColor">${S.start?(S.start.src==='gps'?'أنت':'آخر تسليم'):'المستودع'}</text>`}
   const r=W<520?10:12;
   h+=pend.map((s,i)=>{const[x,y]=P(s.ll);return`<g><circle cx="${x}" cy="${y}" r="${r}" fill="${i?'#0d2a4a':'#ff6b1a'}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="${r}" font-weight="700" fill="#fff">${i+1}</text></g>`}).join('');
   svg.style.color='var(--ink)';svg.innerHTML=h;
@@ -462,7 +516,7 @@ const snap=()=>JSON.parse(JSON.stringify(S.stops));
 function onAct(e){
   const b=e.target.closest('button[data-a]');if(!b)return;const id=b.closest('.stop').dataset.id,s=S.stops.find(x=>x.id===id);if(!s)return;
   const a=b.dataset.a,before=snap();
-  if(a==='done'){s.done=true;s.at=Date.now();if(s.ll)S.start=s.ll;S.stops=[...S.stops.filter(x=>x!==s),s];resort();toast(`تم تسليم ${s.name||'الطرد'}`,before)}
+  if(a==='done'){s.done=true;s.at=Date.now();if(s.ll)S.start={ll:s.ll,src:'done',at:Date.now()};setTimeout(()=>here(8000).then(ll=>{S.start={ll,src:'gps',at:Date.now()};gps='ok';resort()}).catch(()=>{}),300);S.stops=[...S.stops.filter(x=>x!==s),s];resort();toast(`تم تسليم ${s.name||'الطرد'}`,before)}
   else if(a==='undone'){s.done=false;resort()}
   else if(a==='last'){S.stops=[...S.stops.filter(x=>x!==s&&!x.done),s,...S.stops.filter(x=>x.done)];save();render();toast('انتقل لآخر القائمة',before)}
   else if(a==='del'){S.stops=S.stops.filter(x=>x!==s);save();render();toast('انحذف الطرد',before)}
@@ -483,14 +537,7 @@ $('addF').addEventListener('submit',e=>{e.preventDefault();
   $('addP').hidden=true;resort();
 });
 
-$('bSort').onclick=()=>{resort();toast('ترتّبت من الأقرب للأقرب',null)};
-$('bGps').onclick=()=>{
-  const reset=()=>{$('bGps').textContent='رتّب من موقعي الحالي'};
-  if(!navigator.geolocation){toast('الجهاز ما يدعم تحديد الموقع، رتّبت من المستودع',null);resort();return}
-  $('bGps').textContent='جاري تحديد موقعك…';
-  try{navigator.geolocation.getCurrentPosition(p=>{reset();resort([p.coords.latitude,p.coords.longitude]);toast('ترتّبت من موقعك الحالي',null)},
-    ()=>{reset();resort();toast('ما قدرت آخذ موقعك، رتّبت من آخر نقطة أو المستودع',null)},{enableHighAccuracy:true,timeout:12000})}catch(e){reset();resort()}
-};
+$('bGps').onclick=()=>sortFromMe(false);
 
 $('sWh').value=S.wh;$('sDrv').value=S.drv;$('sMsg').value=S.msg;$('sAsk').value=S.ask;
 $('sSave').onclick=()=>{const w=$('sWh').value.trim();if(w&&!parseLL(w)){toast('موقع المستودع غير مفهوم',null);return}S.wh=w;S.drv=$('sDrv').value.trim();S.msg=$('sMsg').value.trim()||DEF_MSG;S.ask=$('sAsk').value.trim()||DEF_ASK;S.start=null;resort();toast('انحفظت الإعدادات',null)};
@@ -525,7 +572,9 @@ $('bShare').onclick=async()=>{
 window.addEventListener('hashchange',fromHash);
 const PRELOAD=null;// صفحة خاصة: قائمة طرود جاهزة
 if(PRELOAD&&S.preloaded!==PRELOAD.id){S.preloaded=PRELOAD.id;S.stops.push(...PRELOAD.rows.map(r=>mk({phone:r[0],ll:r[1]!=null?[r[1],r[2]]:null,link:r[3],name:r[4],ord:r[5],area:r[6],note:r[7]})));S.start=null;resort()}
-render();fromHash();
+render();fromHash();loadLeaflet();
+// أول ما تفتح الصفحة: نحدد مكانك ونرتب منه
+if(S.stops.some(s=>!s.done&&s.ll))sortFromMe(true);
 }
 </script>
 </body>
