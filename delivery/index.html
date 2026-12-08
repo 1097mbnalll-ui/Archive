@@ -343,6 +343,11 @@ const fmt=d=>d<1?Math.round(d*1000)+' م':d.toFixed(1)+' كم';
 // الأقرب فالأقرب، ثم تحسين 2-opt يشيل التقاطعات والرجعات
 function order(start,pts){
   if(pts.length<2&&!start)return pts;
+  // بدون نقطة بداية: نجرب نبدأ من كل طرد ونختار أقصر مسار
+  if(!start){let best=null,bl=1e18;for(let i=0;i<pts.length;i++){const r=order1(null,[pts[i],...pts.filter((_,j)=>j!==i)]);let L=0;for(let k=1;k<r.length;k++)L+=km(r[k-1].ll,r[k].ll);if(L<bl){bl=L;best=r}}return best}
+  return order1(start,pts);
+}
+function order1(start,pts){
   let left=pts.slice(),route=[],cur=start;
   if(!cur){route.push(left.shift());cur=route[0].ll}
   while(left.length){let bi=0,bd=1e9;left.forEach((p,i)=>{const d=km(cur,p.ll);if(d<bd){bd=d;bi=i}});const p=left.splice(bi,1)[0];route.push(p);cur=p.ll}
@@ -482,6 +487,8 @@ $('bShare').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);toast('انسخ الرابط، ارسله للمندوب',null)}catch(e){$('impP').hidden=false;$('impT').value=url;toast('ما قدرت أنسخ، الرابط في المربع',null)}
 };
 window.addEventListener('hashchange',fromHash);
+const PRELOAD=null;// صفحة خاصة: قائمة طرود جاهزة
+if(PRELOAD&&S.preloaded!==PRELOAD.id){S.preloaded=PRELOAD.id;S.stops.push(...PRELOAD.rows.map(r=>mk({phone:r[0],ll:r[1]!=null?[r[1],r[2]]:null,link:r[3],name:r[4],ord:r[5],area:r[6],note:r[7]})));S.start=null;resort()}
 render();fromHash();
 }
 </script>
