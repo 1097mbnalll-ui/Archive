@@ -434,7 +434,7 @@ function card(s,i,isNext,prevLL){
   <div class="nm">${esc(s.name||'بدون اسم')}${s.ord?` <span class="small">· طلب ${esc(s.ord)}</span>`:''}</div>
   <div class="meta">${s.phone?`<span class="ph">${esc(s.phone)}</span>`:''}${s.area?`<span>${esc(s.area)}</span>`:''}${dist?`<span>${isNext?'من نقطتك':'من اللي قبله'}: ${dist}</span>`:''}${s.note?`<span>${esc(s.note)}</span>`:''}</div>
   ${s.done?'':!s.ll?`<div class="warn">${s.link?(s.link.includes('/maps/search/')?'موقع بالاسم بدون إحداثيات: الملاحة تبحث عنه، بس ما يدخل في الترتيب. لو عندك الإحداثيات الصقها هنا.':'رابط مختصر: الملاحة تفتحه، بس ما يدخل في الترتيب. افتحه وانسخ الرابط الطويل أو الإحداثيات والصقها هنا.'):'ما عندك موقعه. اطلبه بالواتساب، ولما يرسله الصقه هنا:'}</div>
-  <div class="fix"><input class="ltr" data-loc="${esc(s.id)}" placeholder="الصق الموقع هنا" aria-label="موقع ${esc(s.name)}"></div>`:''}
+  <div class="fix"><input class="ltr" data-loc="${esc(s.id)}" placeholder="الصق الموقع هنا" aria-label="موقع ${esc(s.name)}" autocomplete="off"><button data-save="${esc(s.id)}">حفظ</button></div><div class="warn" data-msg="${esc(s.id)}"></div>`:''}
   ${s.done?'':`<div class="acts">
     ${wa?`<a class="btn wa" href="${wa}" target="_blank" rel="noopener">${s.ll||s.link?'واتساب':'اطلب الموقع'}</a>`:'<button disabled>واتساب</button>'}
     ${n?`<a class="btn" href="tel:+${n}">اتصال</a>`:'<button disabled>اتصال</button>'}
@@ -443,7 +443,9 @@ function card(s,i,isNext,prevLL){
   <div class="more">${s.done?'<button data-a="undone">رجّعه للقائمة</button>':'<button data-a="edit">تعديل</button><button data-a="last">أجّله للآخر</button>'}<button data-a="del">حذف</button></div>
 </article>`;
 }
+const drafts=new Map(),msgs=new Map();// اللي تكتبه في خانة الموقع ما ينمسح لو الصفحة تحدّثت
 function render(){
+  const fa=document.activeElement,fid=fa&&fa.dataset?fa.dataset.loc:null,sel=fid?[fa.selectionStart,fa.selectionEnd]:null;
   const pend=S.stops.filter(s=>!s.done),done=S.stops.filter(s=>s.done);
   let prev=startPoint(),tot=0,mins=0,allRoad=true;
   $('list').innerHTML=pend.length?pend.map((s,i)=>{const h=card(s,i,i===0&&!!s.ll,prev);if(s.ll){if(prev){const L=leg(prev,s.ll);tot+=L.km;mins+=L.min;if(!L.road)allRoad=false}prev=s.ll}return h}).join(''):`<div class="empty">${S.stops.length?'خلصت كل الطرود، الله يعطيك العافية.':'ما فيه طرود. اضغط «+ إضافة طرود» والصق رسائل العملاء أو ارفع كشف المستودع.'}</div>`;
@@ -452,6 +454,9 @@ function render(){
   $('sLeft').textContent=pend.length;$('sDone').textContent=done.length;$('sKm').textContent=tot.toFixed(1);$('sMin').textContent=Math.round(mins);$('sKmL').textContent=allRoad&&tot?'كم بالطريق':'كم تقريبًا';
   $('hint').textContent=roadState==='wait'?'جاري حساب الطرق الفعلية…':allRoad&&tot?'المسافات والأوقات حسب الطرق الفعلية بالسيارة (خرائط OpenStreetMap). اضغط رقم على الخريطة يوديك لبطاقته.':roadState==='fail'?'ما قدرت أوصل لخدمة الطرق، فالترتيب تقريبي بالمسافة المستقيمة. اضغط «رتّب» مرة ثانية لما يكون عندك نت.':'الرسم والترتيب تقريبي بالمسافة المستقيمة.';
   const g=gmapsRoute();$('bGmap').hidden=!g;if(g)$('bGmap').href=g;$('sNoLoc').textContent=pend.filter(s=>!s.ll).length;
+  for(const [id,t] of msgs){const m=document.querySelector(`#list [data-msg="${CSS.escape(id)}"]`);if(m)m.textContent=t;else msgs.delete(id)}
+  for(const [id,v] of drafts){const i=document.querySelector(`#list input[data-loc="${CSS.escape(id)}"]`);if(i)i.value=v;else drafts.delete(id)}
+  if(fid){const i=document.querySelector(`#list input[data-loc="${CSS.escape(fid)}"]`);if(i){i.focus({preventScroll:true});try{i.setSelectionRange(sel[0],sel[1])}catch(e){}}}
   showWhere();draw();
 }
 const svg=$('map');
@@ -524,8 +529,23 @@ function onAct(e){
 }
 $('list').onclick=onAct;$('doneList').onclick=onAct;
 // لصق الموقع مباشرة في بطاقة الطرد
-$('list').addEventListener('input',e=>{const id=e.target.dataset.loc;if(!id)return;const l=locOf(e.target.value);if(!l)return;const s=S.stops.find(x=>x.id===id);if(!s)return;
-  if(l.ll){const before=snap();s.ll=l.ll;s.link='';resort();toast(`انضاف موقع ${s.name||'الطرد'} وترتّب`,before)}else if(l.link&&l.link!==s.link){s.link=l.link;save();render()}});
+// موقع ينلصق في بطاقة الطرد: يتطبق لما تلصق أو تضغط «حفظ» أو Enter، مو وأنت تكتب
+function applyLoc(id){
+  const inp=document.querySelector(`#list input[data-loc="${CSS.escape(id)}"]`),msg=document.querySelector(`#list [data-msg="${CSS.escape(id)}"]`);
+  const s=S.stops.find(x=>x.id===id);if(!inp||!s)return;const v=inp.value.trim();if(!v)return;
+  let l=locOf(v);
+  const m=digits(v).match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,،\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);// إحداثيات مكتوبة باليد
+  if(!(l&&l.ll)&&m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)l={ll:[+m[1],+m[2]]};
+  if(!l||!l.ll){msgs.set(id,null);msg.textContent=l&&l.link?'هذا رابط مختصر وما فيه إحداثيات. افتحه في قوقل ماب، واضغط ضغطة طويلة على البيت، وانسخ الأرقام اللي تطلع فوق (مثل 24.8123, 46.6123) والصقها هنا.':'ما فهمت الموقع. الصق إحداثيات مثل 24.8123, 46.6123 أو رابط قوقل ماب طويل.';inp.style.borderColor='var(--bad)';msgs.set(id,msg.textContent);return}
+  const before=snap();s.ll=l.ll;s.link='';drafts.delete(id);msgs.delete(id);resort();
+  const pos=S.stops.filter(x=>!x.done&&x.ll).indexOf(s)+1;
+  toast(`انحفظ موقع ${s.name||s.phone||'الطرد'}، صار رقمه ${pos}`,before);
+  const c=document.querySelector(`.stop[data-id="${CSS.escape(id)}"]`);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});c.style.outline='3px solid var(--org)';setTimeout(()=>c.style.outline='',2000)}
+}
+$('list').addEventListener('paste',e=>{const id=e.target.dataset?.loc;if(id)setTimeout(()=>applyLoc(id),50)});
+$('list').addEventListener('keydown',e=>{const id=e.target.dataset?.loc;if(id&&e.key==='Enter'){e.preventDefault();applyLoc(id)}});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(b)applyLoc(b.dataset.save)});
+$('list').addEventListener('input',e=>{const id=e.target.dataset?.loc;if(id){drafts.set(id,e.target.value);e.target.style.borderColor='';msgs.delete(id);const m=document.querySelector(`#list [data-msg="${CSS.escape(id)}"]`);if(m)m.textContent=''}});
 
 function openAdd(s){editId=s?s.id:null;$('addT').textContent=s?'تعديل طرد':'إضافة طرد';$('fOrd').value=s?.ord||'';$('fName').value=s?.name||'';$('fPhone').value=s?.phone||'';$('fArea').value=s?.area||'';$('fLoc').value=s?.ll?s.ll.join(','):s?.link||'';$('fNote').value=s?.note||'';$('addE').textContent='';$('impP').hidden=true;$('addP').hidden=false;$('addP').scrollIntoView({behavior:'smooth',block:'start'});$('fName').focus()}
 $('bManual').onclick=()=>openAdd(null);$('addX').onclick=()=>{$('addP').hidden=true};
