@@ -99,9 +99,9 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
     <div class="ways">
       <div class="way"><b>رسائل واتساب</b>انسخ رسائل العملاء (اللوكيشن مع الرقم) والصقها كلها مرة وحدة.</div>
       <div class="way"><b>كشف المستودع</b>ملف Excel أو CSV فيه الأرقام والأسماء، حتى لو بدون مواقع.</div>
-      <div class="way"><b>أي نص</b>رقم وجنبه رابط قوقل ماب أو إحداثيات، بأي ترتيب.</div>
+      <div class="way"><b>سطر واحد</b>كل الأرقام والمواقع ورا بعض: رقم ثم موقعه، ثم الرقم اللي بعده.</div>
     </div>
-    <textarea id="impT" aria-label="الصق هنا" placeholder="الصق هنا…&#10;&#10;مثال:&#10;محمد 0551234567 https://maps.google.com/?q=24.8351,46.7742&#10;طلب 1044 سارة +966 50 111 2233&#10;24.8102,46.7311"></textarea>
+    <textarea id="impT" aria-label="الصق هنا" placeholder="الصق هنا…&#10;&#10;كلها في سطر واحد، الاسم قبل الرقم (اختياري):&#10;محمد 0551234567 24.8351,46.7742 سارة 0502223333 24.8102,46.7311&#10;&#10;أو كل طرد في سطر، والموقع رابط أو إحداثيات."></textarea>
     <div class="bar" style="margin-top:10px">
       <span class="btn file">رفع ملف Excel / CSV / نص<input type="file" id="impF" accept=".xlsx,.xls,.csv,.txt,text/plain,text/csv"></span>
       <button id="bManual" class="ghost">إدخال طرد يدوي</button>
@@ -212,30 +212,36 @@ function cleanBits(text){
 function parseText(raw){
   const lines=digits(raw).split(/\r?\n/);const ev=[];
   lines.forEach((ln,li)=>{
-    const head=ln.match(WAHEAD);const sender=head?head[1].trim():'';
-    let body=head?ln.slice(head[0].length):ln;
-    const found=[];
-    for(const u of body.match(/https?:\/\/[^\s<>"']+/g)||[]){const l=locOf(u);if(l)found.push({at:body.indexOf(u),k:'l',v:l})}
+    const head=ln.match(WAHEAD);const sender=head?head[1].trim():'';const hb=head?head[0].length:0;
+    let body=ln.slice(hb);
+    const found=[],add=(at,len,k,v)=>found.push({at:at+hb,end:at+hb+len,k,v});
+    for(const m of body.matchAll(/https?:\/\/[^\s<>"']+/g)){const l=locOf(m[0]);if(l)add(m.index,m[0].length,'l',l)}
     const noUrl=body.replace(/https?:\/\/\S+/g,m=>' '.repeat(m.length));
-    for(const m of noUrl.matchAll(COORD))found.push({at:m.index,k:'l',v:{ll:parseLL(m[0])}});
-    const sp=sender.match(PH);if(sp)found.push({at:-1,k:'p',v:normPhone(sp[0])});
-    for(const m of noUrl.replace(COORD,m=>' '.repeat(m.length)).matchAll(PH))found.push({at:m.index,k:'p',v:normPhone(m[0])});
-    const om=noUrl.match(ORD);if(om)found.push({at:om.index,k:'o',v:om[1]});
+    for(const m of noUrl.matchAll(COORD))add(m.index,m[0].length,'l',{ll:parseLL(m[0])});
+    const sp=sender.match(PH);if(sp)found.push({at:0,end:0,k:'p',v:normPhone(sp[0])});
+    for(const m of noUrl.replace(COORD,m=>' '.repeat(m.length)).matchAll(PH))add(m.index,m[0].length,'p',normPhone(m[0]));
+    for(const m of noUrl.matchAll(new RegExp(ORD.source,'gi')))add(m.index,m[0].length,'o',m[1]);
     const sph=sp?normPhone(sp[0]):'';
     found.sort((a,b)=>a.at-b.at).forEach(f=>ev.push({...f,li,sph,wa:!!head,sender:sp?'':sender}));
   });
+  // نمشي على الأرقام والمواقع بالترتيب: كل رقم ياخذ الموقع اللي جنبه، حتى لو كلها في سطر واحد
   const recs=[];let cur=null;
-  const close=()=>{if(!cur)return;cur.text=lines.slice(cur.from,cur.last+1).join('\n');recs.push(cur);cur=null};
+  const close=()=>{if(cur){recs.push(cur);cur=null}};
   ev.forEach(e=>{
     const key=e.k==='p'?'phone':e.k==='o'?'ord':'loc';
     // نفس العميل كرر رقمه أو أرسل موقع جديد: نكمل على نفس الطرد (آخر موقع هو المعتمد)
     const same=cur&&((key==='phone'&&cur.phone===e.v)||(key==='loc'&&e.sph&&e.sph===cur.phone));
     if(cur&&cur[key]&&!same)close();
-    if(!cur){cur={from:recs.length?recs[recs.length-1].last+1:0,last:e.li,sender:'',wa:false}}
+    if(!cur){const pr=recs[recs.length-1];
+      cur=pr&&pr.lastLi===e.li?{fromLi:e.li,fromPos:pr.lastEnd}:{fromLi:pr?pr.lastLi+1:0,fromPos:0};cur.sender='';cur.wa=false}
     if(e.wa)cur.wa=true;
-    if(key==='loc')cur.loc=e.v;else cur[key]=e.v;cur.last=e.li;if(e.sender&&!cur.sender)cur.sender=e.sender;
+    if(key==='loc')cur.loc=e.v;else cur[key]=e.v;
+    cur.lastLi=e.li;cur.lastEnd=Math.max(e.end,cur.lastLi===e.li&&cur.lastEnd||0);if(e.sender&&!cur.sender)cur.sender=e.sender;
   });
   close();
+  // نص كل طرد: من نهاية اللي قبله إلى آخر شي له (الاسم يكون قبل الرقم أو في السطر اللي فوقه)
+  recs.forEach((r,i)=>{const n=recs[i+1],endPos=n&&n.fromLi===r.lastLi?r.lastEnd:Infinity;
+    r.text=lines.slice(r.fromLi,r.lastLi+1).map((l,k)=>{const li=r.fromLi+k;return l.slice(li===r.fromLi?r.fromPos:0,li===r.lastLi?endPos:undefined)}).join('\n')});
   return recs.map(r=>{const b=cleanBits(r.text);const chat=r.wa;// في رسائل الواتساب الكلام دردشة، فما ناخذ منه اسم
     return mk({phone:r.phone||'',ord:r.ord||b.ord,name:r.sender||(chat?'':b.name),area:b.area,note:chat?'':b.note,...(r.loc||{})})});
 }
