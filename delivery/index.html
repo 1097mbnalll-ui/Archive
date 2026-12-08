@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>مسار التوصيل</title>
-<meta name="claude:search" content="أداة لمندوب توصيل الطرود ترتّب نقاط التسليم من الأقرب إلى الأقرب، مع رسم بسيط للمسار. لكل طلب رقم العميل وزر رسالة واتساب وزر اتصال وزر ملاحة في خرائط قوقل. A delivery route planner that orders parcel stops by nearest distance, with WhatsApp and call buttons per order.">
+<meta name="claude:search" content="أداة لمندوب توصيل الطرود ترتّب نقاط التسليم من الأقرب إلى الأقرب، مع رسم بسيط للمسار. تلصق فيها رسائل واتساب أو قائمة أو ملف إكسل، وتطلع منها أرقام العملاء ومواقعهم تلقائيًا، ولكل طلب زر واتساب واتصال وملاحة. A delivery route planner that reads pasted WhatsApp messages or Excel sheets, orders parcel stops by nearest distance, with WhatsApp and call buttons per order.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -12,8 +12,8 @@
    IDEA: كشف الشحنات (manifest) اللي يطبعه المستودع، بأرقام كبيرة على اليمين
    PICTURE: رسم المسار نفسه، نقاط مرقّمة متصلة بخط، ثم القائمة
    COLOUR and TYPE: كحلي غامق + برتقالي شريط الطرود، أخضر واتساب للزر فقط؛ IBM Plex Sans Arabic
-   LAYOUT: شريط علوي بالأرقام، الرسم، ثم بطاقات التسليم بعمود واحد */
-:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0a1422);--card:light-dark(#fff,#122238);--ink:light-dark(#0d1b2e,#e8eef6);--mut:light-dark(#5b6b80,#93a3b8);--line:light-dark(#dfe5ec,#22344d);--navy:#0d2a4a;--org:#ff6b1a;--wa:#1fa855;--ok:light-dark(#1d7a46,#4fd08a)}
+   LAYOUT: شريط علوي بالأرقام، الإضافة، الرسم، ثم بطاقات التسليم بعمود واحد */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0a1422);--card:light-dark(#fff,#122238);--ink:light-dark(#0d1b2e,#e8eef6);--mut:light-dark(#5b6b80,#93a3b8);--line:light-dark(#dfe5ec,#22344d);--navy:#0d2a4a;--org:#ff6b1a;--wa:#1fa855;--ok:light-dark(#1d7a46,#4fd08a);--bad:light-dark(#c2410c,#ff9a5c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;overflow-x:clip}
@@ -26,6 +26,7 @@ h1{font-size:32px;line-height:1.05;margin:0 0 12px;text-wrap:balance}
 main{padding:14px max(4vw,14px) 60px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 button,.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+button:disabled{opacity:.45;cursor:default}
 button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--org);outline-offset:2px}
 .pri{background:var(--org);border-color:var(--org);color:#fff}
 .wa{background:var(--wa);border-color:var(--wa);color:#fff}
@@ -37,27 +38,40 @@ button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visib
 .stop.next{border:2px solid var(--org)}
 .num{grid-row:span 2;font-size:34px;font-weight:700;line-height:1;color:var(--org);text-align:center;padding-top:4px;font-variant-numeric:tabular-nums}
 .nm{font-weight:700;font-size:17px}.meta{font-size:14px;color:var(--mut);display:flex;gap:4px 12px;flex-wrap:wrap}
-.meta .ph{direction:ltr;unicode-bidi:isolate;color:var(--ink);font-weight:600}
+.ph{direction:ltr;unicode-bidi:isolate;color:var(--ink);font-weight:600;white-space:nowrap}
 .acts{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
 .acts button,.acts .btn{padding:0 6px;font-size:14px}
 .more{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .more button{min-height:36px;font-size:13px;font-weight:400;color:var(--mut)}
-.warn{color:#c2410c;font-size:13px;grid-column:1/-1}
+.warn{color:var(--bad);font-size:13px;grid-column:1/-1}
+.fix{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+.fix input{padding:8px 10px;font-size:16px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
-.panel h2{font-size:19px;margin:0 0 10px}
+.panel h2{font-size:19px;margin:0 0 6px}
 label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-textarea{min-height:130px;resize:vertical}
+textarea{min-height:150px;resize:vertical}
 .ltr{direction:ltr;text-align:left}
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .done{opacity:.7}.done .num{color:var(--ok);font-size:24px}
 details{margin-top:18px}summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .empty{text-align:center;padding:30px 10px;color:var(--mut)}
-.toast{position:fixed;inset-inline:0;bottom:14px;margin:auto;width:max-content;max-width:92vw;background:var(--navy);color:#fff;border-radius:12px;padding:8px 8px 8px 14px;display:none;align-items:center;gap:12px;box-shadow:0 6px 20px #0005;z-index:9}
+.toast{position:fixed;inset-inline:0;bottom:14px;margin:auto;width:max-content;max-width:92vw;background:var(--navy);color:#fff;border-radius:12px;padding:8px 14px;display:none;align-items:center;gap:12px;box-shadow:0 6px 20px #0005;z-index:9}
 .toast.on{display:flex}.toast button{min-height:36px;background:var(--org);border:0;color:#fff}
 code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overflow-wrap:anywhere}
 .small{font-size:13px;color:var(--mut)}
-@media(max-width:600px){h1{font-size:26px}.stat b{font-size:24px}.row2{grid-template-columns:minmax(0,1fr)}.fig{height:240px}}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.way{border:1px dashed var(--line);border-radius:12px;padding:10px;font-size:13px;color:var(--mut)}
+.way b{display:block;color:var(--ink);font-size:14px}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pv{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
+.pv .x{min-height:36px;padding:0 10px;color:var(--mut)}
+.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:20px;background:var(--bg);white-space:nowrap}
+.chip.ok{color:var(--ok)}.chip.no{color:var(--bad)}.chip.up{color:#2b7de9}
+.pv .fix{grid-column:1/-1}
+.sum{font-weight:600;margin:10px 0 4px}
+.drop{outline:3px dashed var(--org);outline-offset:-6px}
+@media(max-width:600px){h1{font-size:26px}.stat b{font-size:24px}.row2,.ways{grid-template-columns:minmax(0,1fr)}.fig{height:240px}}
 @media(prefers-reduced-motion:no-preference){.stop.next{animation:pulse 1.6s ease-out 1}@keyframes pulse{from{box-shadow:0 0 0 0 #ff6b1a88}to{box-shadow:0 0 0 14px #ff6b1a00}}}
 </style>
 </head>
@@ -68,16 +82,38 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
     <div class="stat hot"><b id="sLeft">0</b><span>طرد باقي</span></div>
     <div class="stat"><b id="sDone">0</b><span>تم تسليمه</span></div>
     <div class="stat"><b id="sKm">0</b><span>كم تقريبًا للمسار</span></div>
+    <div class="stat"><b id="sNoLoc">0</b><span>بدون موقع</span></div>
   </div>
 </div></header>
 
 <main><div class="wrap">
   <div class="bar">
-    <button class="pri" id="bSort">رتّب الأقرب فالأقرب</button>
+    <button class="pri" id="bImp">+ إضافة طرود</button>
+    <button id="bSort">رتّب الأقرب فالأقرب</button>
     <button id="bGps">رتّب من موقعي الحالي</button>
-    <button id="bAdd">+ طرد</button>
-    <button id="bBulk">لصق قائمة طرود</button>
   </div>
+
+  <section class="panel" id="impP" hidden>
+    <h2>إضافة طرود</h2>
+    <p class="small" style="margin:0">الصق أي شي فيه أرقام ومواقع، أو ارفع ملف. أطلّع لك الأرقام والمواقع والأسماء وأرقام الطلبات بنفسي.</p>
+    <div class="ways">
+      <div class="way"><b>رسائل واتساب</b>انسخ رسائل العملاء (اللوكيشن مع الرقم) والصقها كلها مرة وحدة.</div>
+      <div class="way"><b>كشف المستودع</b>ملف Excel أو CSV فيه الأرقام والأسماء، حتى لو بدون مواقع.</div>
+      <div class="way"><b>أي نص</b>رقم وجنبه رابط قوقل ماب أو إحداثيات، بأي ترتيب.</div>
+    </div>
+    <textarea id="impT" aria-label="الصق هنا" placeholder="الصق هنا…&#10;&#10;مثال:&#10;محمد 0551234567 https://maps.google.com/?q=24.8351,46.7742&#10;طلب 1044 سارة +966 50 111 2233&#10;24.8102,46.7311"></textarea>
+    <div class="bar" style="margin-top:10px">
+      <span class="btn file">رفع ملف Excel / CSV / نص<input type="file" id="impF" accept=".xlsx,.xls,.csv,.txt,text/plain,text/csv"></span>
+      <button id="bManual" class="ghost">إدخال طرد يدوي</button>
+      <button id="impX" class="ghost">إغلاق</button>
+    </div>
+    <div class="small">إذا عندك الكشف بدون مواقع: ارفعه أول، وبعدين الصق رسائل اللوكيشن من العملاء، وأنا أركّب كل موقع على صاحبه برقم الجوال.</div>
+    <div id="pvBox" hidden>
+      <div class="sum" id="pvSum"></div>
+      <div id="pvList"></div>
+      <div class="bar" style="margin-top:10px"><button class="pri" id="pvGo">أضف ورتّب</button><button id="pvClr" class="ghost">مسح</button></div>
+    </div>
+  </section>
 
   <section class="panel" id="addP" hidden>
     <h2 id="addT">إضافة طرد</h2>
@@ -88,26 +124,16 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
         <div><label for="fPhone">رقم جوال العميل</label><input id="fPhone" class="ltr" inputmode="tel" placeholder="05XXXXXXXX"></div>
         <div><label for="fArea">الحي</label><input id="fArea" placeholder="الرمال، المونسية، قرطبة…"></div>
       </div>
-      <label for="fLoc">الموقع: رابط قوقل ماب أو إحداثيات</label>
+      <label for="fLoc">الموقع: رابط أو إحداثيات</label>
       <input id="fLoc" class="ltr" placeholder="https://maps.google.com/?q=24.83,46.77">
-      <div class="small">الروابط المختصرة (maps.app.goo.gl) افتحها أول، وانسخ الإحداثيات أو الرابط الطويل.</div>
       <label for="fNote">ملاحظة</label><input id="fNote" placeholder="مثلًا: الدور الثاني، الباب الأسود">
       <div class="bar" style="margin-top:12px"><button class="pri" type="submit">حفظ</button><button type="button" id="addX" class="ghost">إلغاء</button></div>
       <div id="addE" class="warn"></div>
     </form>
   </section>
 
-  <section class="panel" id="bulkP" hidden>
-    <h2>لصق قائمة طرود</h2>
-    <p class="small" style="margin:0">كل طرد في سطر. اكتب فيه رقم الطلب والاسم والجوال والموقع بأي ترتيب، مفصولة بفاصلة أو بخط |. مثال:</p>
-    <p class="small"><code>1043 | محمد | 0551234567 | 24.8351,46.7742 | المونسية</code></p>
-    <textarea id="bulkT" class="ltr" aria-label="قائمة الطرود"></textarea>
-    <div class="bar" style="margin-top:10px"><button class="pri" id="bulkGo">استيراد ثم ترتيب</button><button id="bulkX" class="ghost">إلغاء</button></div>
-    <div id="bulkE" class="small"></div>
-  </section>
-
   <div class="fig"><svg id="map" role="img" aria-label="رسم المسار"></svg></div>
-  <p class="hint" id="hint">الرسم تقريبي: يبين ترتيب النقاط واتجاهها، وليس خريطة شوارع.</p>
+  <p class="hint">الرسم تقريبي: يبين ترتيب النقاط واتجاهها، وليس خريطة شوارع.</p>
 
   <div id="list"></div>
   <details id="doneBox"><summary id="doneSum">تم التسليم</summary><div id="doneList"></div></details>
@@ -117,10 +143,12 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
     <div class="panel">
       <label for="sWh">موقع المستودع (نقطة البداية إذا ما توفر موقعك)</label>
       <input id="sWh" class="ltr" placeholder="24.7136,46.6753">
-      <label for="sDrv">اسمك (يظهر في رسالة الواتساب)</label>
+      <label for="sDrv">اسمك (يظهر في رسائل الواتساب)</label>
       <input id="sDrv">
-      <label for="sMsg">نص رسالة الواتساب</label>
-      <textarea id="sMsg"></textarea>
+      <label for="sMsg">رسالة «في الطريق إليك»</label>
+      <textarea id="sMsg" style="min-height:90px"></textarea>
+      <label for="sAsk">رسالة طلب الموقع (للعميل اللي ما عندك موقعه)</label>
+      <textarea id="sAsk" style="min-height:90px"></textarea>
       <div class="small">تقدر تستخدم: <code>{الاسم}</code> <code>{الطلب}</code> <code>{المندوب}</code> <code>{الحي}</code></div>
       <div class="bar" style="margin-top:12px"><button id="sSave" class="pri">حفظ الإعدادات</button><button id="bSample">تحميل بيانات تجريبية</button><button id="bClear">مسح كل الطرود</button></div>
       <div id="clrQ" class="bar" hidden><span class="warn" style="align-self:center">متأكد؟ يمسح كل الطرود.</span><button id="clrY" class="pri">نعم امسح</button><button id="clrN">لا</button></div>
@@ -134,26 +162,155 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
 {
 const $=id=>document.getElementById(id);
 const KEY='delivery-route-v1';
-const DEF_MSG='السلام عليكم {الاسم}، معك {المندوب} مندوب التوصيل. طلبك رقم {الطلب} معي وفي الطريق إليك، بوصلك خلال دقائق بإذن الله. لو تكرّمت شاركني موقعك إذا تغيّر.';
-let S={stops:[],wh:'',drv:'',msg:DEF_MSG,start:null};
-let undo=null,editId=null;
+const DEF_MSG='السلام عليكم {الاسم}، معك {المندوب} مندوب التوصيل. طلبك رقم {الطلب} معي وفي الطريق إليك، بوصلك خلال دقائق بإذن الله.';
+const DEF_ASK='السلام عليكم {الاسم}، معك {المندوب} مندوب التوصيل. عندي طلبك رقم {الطلب} وبوصله لك اليوم بإذن الله، ممكن ترسل لي موقعك (لوكيشن) على الواتساب؟';
+let S={stops:[],wh:'',drv:'',msg:DEF_MSG,ask:DEF_ASK,start:null};
+let undo=null,editId=null,PV=[];
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.stops))S=Object.assign(S,s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const digits=t=>String(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const digits=t=>String(t??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[‎‏‪-‮⁦-⁩]/g,'');
+const newId=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
+/* ---------- قراءة المواقع والأرقام ---------- */
+const MAPHOST=/google\.[a-z.]+\/maps|maps\.google|goo\.gl|maps\.app|g\.co\/kgs|maps\.apple|waze\.com|osm\.org|openstreetmap/i;
 function parseLL(t){
   if(!t)return null;let s=digits(t);try{s=decodeURIComponent(s)}catch(e){}
-  const pats=[/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,/[?&](?:q|query|ll|destination|daddr|center)=(?:loc:)?(-?\d+\.\d+)\s*[,،]\s*(-?\d+\.\d+)/,/@(-?\d+\.\d+),(-?\d+\.\d+)/,/(-?\d{1,2}\.\d{3,})\s*[,،]\s*(-?\d{1,3}\.\d{3,})/];
-  for(const p of pats){const m=s.match(p);if(m){const a=+m[1],b=+m[2];if(Math.abs(a)<=90&&Math.abs(b)<=180)return[a,b]}}
+  const pats=[/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,/ll\.(-?\d+\.\d+),(-?\d+\.\d+)/,/[?&](?:q|query|ll|sll|daddr|destination|center|coordinate)=(?:loc:)?(-?\d+\.\d+)\s*[,،]\s*(-?\d+\.\d+)/,/@(-?\d+\.\d+),(-?\d+\.\d+)/,/(-?\d{1,2}\.\d{3,})\s*[,،]\s*(-?\d{1,3}\.\d{3,})/];
+  for(const p of pats){const m=s.match(p);if(m){const a=+m[1],b=+m[2];if(Math.abs(a)<=90&&Math.abs(b)<=180&&(a||b))return[a,b]}}
   return null;
 }
-function waNum(p){let d=digits(p).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(/^05\d{8}$/.test(d))d='966'+d.slice(1);else if(/^5\d{8}$/.test(d))d='966'+d;return d}
+// موقع من نص فيه رابط أو إحداثيات: {ll} أو {link} لرابط مختصر ما فيه إحداثيات
+function locOf(t){
+  t=digits(t);const u=(t.match(/https?:\/\/[^\s<>"']+/g)||[]).find(x=>MAPHOST.test(x)||parseLL(x));
+  const ll=parseLL(u||t);if(ll)return{ll};if(u)return{link:u};return null;
+}
+function normPhone(p,loose){
+  let d=digits(p).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);
+  if(/^9665\d{8}$/.test(d))return'0'+d.slice(3);if(/^05\d{8}$/.test(d))return d;if(loose&&/^5\d{8}$/.test(d))return'0'+d;
+  return d.length>=8&&loose?d:'';
+}
+function waNum(p){const d=digits(p).replace(/\D/g,'');if(/^05\d{8}$/.test(d))return'966'+d.slice(1);if(d.startsWith('00'))return d.slice(2);return d}
+const PH=/(?<![\d.])(?:(?:\+|00)?\s*966[\s-]*0?|0\s*)5(?:[\s-]*\d){8}(?![\d.])/g;
+const COORD=/-?\d{1,2}\.\d{3,}\s*[,،]\s*-?\d{1,3}\.\d{3,}/g;
+const WAHEAD=/^\s*(?:\[[^\]\n]{4,40}\]|\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}[,،]?\s+\d{1,2}:\d{2}[^-\n]{0,14}-)\s*([^:\n]{1,40}):/;
+const AREAS=/^(?:حي\s+)?(?:ال)?(?:رمال|مونسية|قرطبة|قرطبه|نرجس|ياسمين|ملقا|صحافة|ربيع|نفل|غدير|حمراء|روضة|نسيم|سلي|ريان|يرموك|قدس|نهضة|خليج|منار|ندى|اندلس|عارض|قيروان|نظيم|جنادرية|سعادة)/;
+const ORD=/(?:#|طلب(?:ية)?\s*(?:رقم)?|رقم\s*الطلب|شحنة|بوليصة|order|awb|tracking|ref)\s*[:：#.-]?\s*([A-Za-z0-9-]{3,20})/i;
+
+function cleanBits(text){
+  // يطلع الاسم والحي ورقم الطلب من النص بعد حذف الروابط والأرقام والإحداثيات
+  let t=text.replace(/https?:\/\/\S+/g,' ').replace(COORD,' ').replace(PH,' ');
+  let ord='';const om=t.match(ORD);if(om){ord=om[1];t=t.replace(om[0],' ')}
+  t=t.replace(/(?<![\p{L}])(?:الموقع|موقعي|موقع|لوكيشن|location|الجوال|جوال|رقم|الاسم|اسم|العميل|name|phone|mobile)(?![\p{L}])\s*[:：]?|📍|<[^>]*>|\(.*?محذوف.*?\)/giu,' ');
+  const parts=t.split(/[\n|,،;\t:]+/).map(x=>x.replace(/\s+/g,' ').replace(/^[\s\-–—_.*•]+|[\s\-–—_.*•]+$/g,'').trim()).filter(x=>x&&/[\p{L}]{2}/u.test(x)&&x.length<60);
+  if(!ord){const i=parts.findIndex(x=>/^#?[A-Za-z]{0,4}\d{4,14}$/.test(x));if(i>-1)ord=parts.splice(i,1)[0]}
+  let area='';const ai=parts.findIndex(x=>AREAS.test(x));if(ai>-1)area=parts.splice(ai,1)[0];
+  else{const k=parts.findIndex(x=>/(?<![\p{L}])حي\s+[\p{L}]+/u.test(x));if(k>-1){const m=parts[k].match(/(?<![\p{L}])حي\s+[\p{L}]+/u);area=m[0];parts[k]=parts[k].replace(m[0],'').trim();if(!parts[k])parts.splice(k,1)}}
+  return{ord,area,name:parts[0]||'',note:parts.slice(1,3).join('، ')};
+}
+// يقرأ أي نص: يجمع كل رقم جوال مع أقرب موقع له
+function parseText(raw){
+  const lines=digits(raw).split(/\r?\n/);const ev=[];
+  lines.forEach((ln,li)=>{
+    const head=ln.match(WAHEAD);const sender=head?head[1].trim():'';
+    let body=head?ln.slice(head[0].length):ln;
+    const found=[];
+    for(const u of body.match(/https?:\/\/[^\s<>"']+/g)||[]){const l=locOf(u);if(l)found.push({at:body.indexOf(u),k:'l',v:l})}
+    const noUrl=body.replace(/https?:\/\/\S+/g,m=>' '.repeat(m.length));
+    for(const m of noUrl.matchAll(COORD))found.push({at:m.index,k:'l',v:{ll:parseLL(m[0])}});
+    const sp=sender.match(PH);if(sp)found.push({at:-1,k:'p',v:normPhone(sp[0])});
+    for(const m of noUrl.replace(COORD,m=>' '.repeat(m.length)).matchAll(PH))found.push({at:m.index,k:'p',v:normPhone(m[0])});
+    const om=noUrl.match(ORD);if(om)found.push({at:om.index,k:'o',v:om[1]});
+    const sph=sp?normPhone(sp[0]):'';
+    found.sort((a,b)=>a.at-b.at).forEach(f=>ev.push({...f,li,sph,wa:!!head,sender:sp?'':sender}));
+  });
+  const recs=[];let cur=null;
+  const close=()=>{if(!cur)return;cur.text=lines.slice(cur.from,cur.last+1).join('\n');recs.push(cur);cur=null};
+  ev.forEach(e=>{
+    const key=e.k==='p'?'phone':e.k==='o'?'ord':'loc';
+    // نفس العميل كرر رقمه أو أرسل موقع جديد: نكمل على نفس الطرد (آخر موقع هو المعتمد)
+    const same=cur&&((key==='phone'&&cur.phone===e.v)||(key==='loc'&&e.sph&&e.sph===cur.phone));
+    if(cur&&cur[key]&&!same)close();
+    if(!cur){cur={from:recs.length?recs[recs.length-1].last+1:0,last:e.li,sender:'',wa:false}}
+    if(e.wa)cur.wa=true;
+    if(key==='loc')cur.loc=e.v;else cur[key]=e.v;cur.last=e.li;if(e.sender&&!cur.sender)cur.sender=e.sender;
+  });
+  close();
+  return recs.map(r=>{const b=cleanBits(r.text);const chat=r.wa;// في رسائل الواتساب الكلام دردشة، فما ناخذ منه اسم
+    return mk({phone:r.phone||'',ord:r.ord||b.ord,name:r.sender||(chat?'':b.name),area:b.area,note:chat?'':b.note,...(r.loc||{})})});
+}
+function mk(o){return{id:newId(),done:false,ord:o.ord||'',name:o.name||'',phone:o.phone||'',area:o.area||'',note:o.note||'',ll:o.ll||null,link:o.link||''}}
+
+/* ---------- ملفات Excel / CSV ---------- */
+let xlsxP=null;
+const loadX=()=>xlsxP||(xlsxP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xlsxP=null;no()};document.head.append(s)}));
+const COLS={phone:/جوال|هاتف|موبايل|تلفون|تليفون|رقم\s*(?:العميل|المستلم|التواصل)|mobile|phone|tel|contact/i,name:/اسم|المستلم|العميل|name|customer|receiver|consignee/i,ord:/طلب|شحن|بوليص|تتبع|order|awb|tracking|shipment|ref|barcode|باركود/i,area:/حي|منطقة|district|area|neighbo|zone/i,loc:/موقع|لوكيشن|رابط|إحداثي|location|map|link|coord|gps/i,lat:/^(?:lat|latitude|خط\s*العرض|عرض)$/i,lng:/^(?:lng|lon|long|longitude|خط\s*الطول|طول)$/i,addr:/عنوان|address|وصف|ملاحظ|note/i};
+function parseRows(rows){
+  rows=rows.filter(r=>r&&r.some(c=>String(c??'').trim()));if(!rows.length)return[];
+  let hi=-1,map={};
+  for(let i=0;i<Math.min(rows.length,5)&&hi<0;i++){const m={};rows[i].forEach((c,j)=>{const h=String(c??'').trim();if(!h||h.length>40)return;for(const k of['lat','lng','phone','ord','area','loc','addr','name'])if(!(k in m)&&COLS[k].test(h)&&!Object.values(m).includes(j)){m[k]=j;break}});if(('phone' in m)||('loc' in m)||('lat' in m)){hi=i;map=m}}
+  if(hi<0)return parseText(rows.map(r=>r.map(c=>String(c??'')).join(' | ')).join('\n'));
+  return rows.slice(hi+1).map(r=>{
+    const g=k=>k in map?String(r[map[k]]??'').trim():'';
+    let loc=null;if(g('lat')&&g('lng'))loc=parseLL(g('lat')+','+g('lng'))?{ll:parseLL(g('lat')+','+g('lng'))}:null;
+    if(!loc&&g('loc'))loc=locOf(g('loc'));if(!loc&&g('addr'))loc=locOf(g('addr'));
+    const phone=normPhone(g('phone'),true)||normPhone(r.map(String).join(' ').match(PH)?.[0]||'');
+    return mk({phone,name:g('name'),ord:g('ord'),area:g('area'),note:loc&&g('addr')&&locOf(g('addr'))?'':g('addr'),...(loc||{})});
+  }).filter(x=>x.phone||x.ll||x.link||x.ord);
+}
+async function readFile(f){
+  const n=f.name.toLowerCase();
+  if(/\.(txt)$/.test(n)||f.type==='text/plain')return parseText(await f.text());
+  if(/\.zip$/.test(n))throw new Error('ملف مضغوط: صدّر المحادثة «بدون وسائط»، أو افتح الملف وانسخ النص والصقه هنا.');
+  let X;try{X=await loadX()}catch(e){if(/\.csv$/.test(n))return parseRows((await f.text()).split(/\r?\n/).map(l=>l.split(/[,;\t]/)));throw new Error('ما قدرت أحمّل قارئ ملفات Excel. تأكد من الإنترنت، أو احفظ الملف CSV.')}
+  const wb=X.read(await f.arrayBuffer(),{type:'array'});let out=[];
+  for(const sn of wb.SheetNames)out=out.concat(parseRows(X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:''})));
+  return out;
+}
+
+/* ---------- المعاينة والدمج ---------- */
+const findSame=(r,list)=>list.find(s=>(r.phone&&s.phone&&normPhone(s.phone,true)===normPhone(r.phone,true))||(r.ord&&s.ord&&s.ord===r.ord));
+function mergeInto(a,b){for(const k of['ord','name','phone','area','note','link'])if(!a[k]&&b[k])a[k]=b[k];if(b.ll){a.ll=b.ll;a.link=''}return a}
+function addPreview(recs){
+  for(const r of recs){const same=findSame(r,PV);if(same)mergeInto(same,r);else PV.push(r)}
+  showPV();
+}
+function showPV(){
+  $('pvBox').hidden=!PV.length;if(!PV.length)return;
+  const pend=S.stops.filter(s=>!s.done);let up=0,loc=0;
+  $('pvList').innerHTML=PV.map((r,i)=>{const ex=findSame(r,pend);if(ex)up++;const has=r.ll||(ex&&ex.ll);if(r.ll)loc++;
+    return`<div class="pv" data-i="${i}"><div><b>${esc(r.name||ex?.name||'بدون اسم')}</b> ${r.ord?`<span class="small">طلب ${esc(r.ord)}</span>`:''} ${r.phone?`<span class="ph">${esc(r.phone)}</span>`:''}
+      ${r.area?`<span class="small">${esc(r.area)}</span>`:''}<br>
+      ${ex?`<span class="chip up">${r.ll&&!ex.ll?'يضيف الموقع لطرد موجود':'يحدّث طرد موجود'}</span> `:''}
+      ${r.ll?'<span class="chip ok">موقع ✓</span>':r.link?'<span class="chip no">رابط مختصر</span>':has?'':'<span class="chip no">بدون موقع</span>'}</div>
+      <button class="x" data-x="${i}" aria-label="شيل">✕</button>
+      ${!has?`<div class="fix"><input class="ltr" data-fix="${i}" placeholder="الصق موقعه هنا (اختياري)"></div>`:''}</div>`}).join('');
+  const nl=PV.filter(r=>!r.ll).length;
+  $('pvSum').textContent=`لقيت ${PV.length} طرد${loc?`، ${loc} منها بموقع`:''}${up?`، ${up} تحدّث طرود موجودة`:''}${nl?`. اللي بدون موقع تقدر تطلبه بزر الواتساب بعد الإضافة.`:''}`;
+}
+$('pvList').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b){PV.splice(+b.dataset.x,1);showPV()}});
+$('pvList').addEventListener('change',e=>{const i=e.target.dataset.fix;if(i==null)return;const l=locOf(e.target.value);if(l){Object.assign(PV[i],l);showPV()}else e.target.style.borderColor='var(--bad)'});
+$('pvClr').onclick=()=>{PV=[];$('impT').value='';showPV()};
+$('pvGo').onclick=()=>{
+  const before=snap();let add=0,upd=0;
+  for(const r of PV){const ex=findSame(r,S.stops.filter(s=>!s.done));if(ex){mergeInto(ex,r);upd++}else{S.stops.push(r);add++}}
+  PV=[];$('impT').value='';showPV();$('impP').hidden=true;resort();
+  toast(`انضاف ${add}${upd?`، وتحدّث ${upd}`:''}`,before);
+};
+let tm;$('impT').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{PV=[];addPreview(parseText($('impT').value))},250)});
+$('impF').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)await takeFile(f)});
+async function takeFile(f){try{const r=await readFile(f);if(!r.length){toast('ما لقيت في الملف أرقام أو مواقع',null);return}addPreview(r);toast(`قريت ${r.length} سطر من ${f.name}`,null)}catch(err){toast(err.message||'ما قدرت أقرأ الملف',null)}}
+document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');const f=e.dataTransfer.files[0];if(f){$('impP').hidden=false;takeFile(f)}});
+$('bImp').onclick=()=>{$('addP').hidden=true;$('impP').hidden=false;$('impP').scrollIntoView({behavior:'smooth',block:'start'});$('impT').focus()};
+$('impX').onclick=()=>{$('impP').hidden=true};
+
+/* ---------- الترتيب ---------- */
 const km=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const ROAD=1.35;// تقدير: طريق السيارة أطول من الخط المستقيم
 const fmt=d=>d<1?Math.round(d*1000)+' م':d.toFixed(1)+' كم';
-
-// ترتيب: الأقرب فالأقرب، ثم تحسين 2-opt لإزالة التقاطعات والرجوع
+// الأقرب فالأقرب، ثم تحسين 2-opt يشيل التقاطعات والرجعات
 function order(start,pts){
   if(pts.length<2&&!start)return pts;
   let left=pts.slice(),route=[],cur=start;
@@ -176,19 +333,22 @@ function resort(from){
   save();render();
 }
 
-function msg(s){return(S.msg||DEF_MSG).replaceAll('{الاسم}',s.name||'').replaceAll('{الطلب}',s.ord||'').replaceAll('{المندوب}',S.drv||'').replaceAll('{الحي}',s.area||'').replace(/\s+،/g,'،').trim()}
+/* ---------- العرض ---------- */
+const fill=(t,s)=>t.replaceAll('{الاسم}',s.name||'').replaceAll('{الطلب}',s.ord||'').replaceAll('{المندوب}',S.drv||'').replaceAll('{الحي}',s.area||'').replace(/ +([،.])/g,'$1').replace(/ {2,}/g,' ').trim();
 function card(s,i,isNext,prevLL){
   const n=waNum(s.phone),dist=s.ll&&prevLL?fmt(km(prevLL,s.ll)*ROAD):'';
-  const nav=s.ll?`https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=driving`:'';
+  const nav=s.ll?`https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=driving`:s.link&&/^https?:\/\//.test(s.link)?s.link:'';
+  const wa=n?`https://wa.me/${n}?text=${encodeURIComponent(fill(s.ll||s.link?(S.msg||DEF_MSG):(S.ask||DEF_ASK),s))}`:'';
   return `<article class="stop${isNext?' next':''}${s.done?' done':''}" data-id="${esc(s.id)}">
-  <div class="num">${s.done?'✓':i+1}</div>
-  <div><div class="nm">${esc(s.name||'بدون اسم')}${s.ord?` <span class="small">· طلب ${esc(s.ord)}</span>`:''}</div></div>
+  <div class="num">${s.done?'✓':s.ll?i+1:'؟'}</div>
+  <div class="nm">${esc(s.name||'بدون اسم')}${s.ord?` <span class="small">· طلب ${esc(s.ord)}</span>`:''}</div>
   <div class="meta">${s.phone?`<span class="ph">${esc(s.phone)}</span>`:''}${s.area?`<span>${esc(s.area)}</span>`:''}${dist?`<span>${isNext?'من نقطتك':'من اللي قبله'}: ${dist}</span>`:''}${s.note?`<span>${esc(s.note)}</span>`:''}</div>
-  ${!s.ll?'<div class="warn">ما له موقع، فما دخل في الترتيب. اضغط تعديل وأضف الموقع.</div>':''}
+  ${s.done?'':!s.ll?`<div class="warn">${s.link?'رابط مختصر: الملاحة تفتحه، بس ما يدخل في الترتيب. افتحه وانسخ الرابط الطويل أو الإحداثيات والصقها هنا.':'ما عندك موقعه. اطلبه بالواتساب، ولما يرسله الصقه هنا:'}</div>
+  <div class="fix"><input class="ltr" data-loc="${esc(s.id)}" placeholder="الصق الموقع هنا" aria-label="موقع ${esc(s.name)}"></div>`:''}
   ${s.done?'':`<div class="acts">
-    ${n?`<a class="btn wa" href="https://wa.me/${n}?text=${encodeURIComponent(msg(s))}" target="_blank" rel="noopener">واتساب</a>`:'<button disabled>واتساب</button>'}
+    ${wa?`<a class="btn wa" href="${wa}" target="_blank" rel="noopener">${s.ll||s.link?'واتساب':'اطلب الموقع'}</a>`:'<button disabled>واتساب</button>'}
     ${n?`<a class="btn" href="tel:+${n}">اتصال</a>`:'<button disabled>اتصال</button>'}
-    ${nav?`<a class="btn" href="${nav}" target="_blank" rel="noopener">الملاحة</a>`:'<button disabled>الملاحة</button>'}
+    ${nav?`<a class="btn" href="${esc(nav)}" target="_blank" rel="noopener">الملاحة</a>`:'<button disabled>الملاحة</button>'}
     <button class="pri" data-a="done">تم ✓</button></div>`}
   <div class="more">${s.done?'<button data-a="undone">رجّعه للقائمة</button>':'<button data-a="edit">تعديل</button><button data-a="last">أجّله للآخر</button>'}<button data-a="del">حذف</button></div>
 </article>`;
@@ -196,19 +356,18 @@ function card(s,i,isNext,prevLL){
 function render(){
   const pend=S.stops.filter(s=>!s.done),done=S.stops.filter(s=>s.done);
   let prev=startPoint(),tot=0;
-  $('list').innerHTML=pend.length?pend.map((s,i)=>{const h=card(s,i,i===0,prev);if(s.ll){if(prev)tot+=km(prev,s.ll);prev=s.ll}return h}).join(''):`<div class="empty">${S.stops.length?'خلصت كل الطرود، الله يعطيك العافية.':'ما فيه طرود. اضغط «+ طرد» أو «لصق قائمة طرود»، أو جرّب البيانات التجريبية من الإعدادات.'}</div>`;
+  $('list').innerHTML=pend.length?pend.map((s,i)=>{const h=card(s,i,i===0&&!!s.ll,prev);if(s.ll){if(prev)tot+=km(prev,s.ll);prev=s.ll}return h}).join(''):`<div class="empty">${S.stops.length?'خلصت كل الطرود، الله يعطيك العافية.':'ما فيه طرود. اضغط «+ إضافة طرود» والصق رسائل العملاء أو ارفع كشف المستودع.'}</div>`;
   $('doneList').innerHTML=done.map((s,i)=>card(s,i,false,null)).join('');
   $('doneBox').hidden=!done.length;$('doneSum').textContent=`تم التسليم (${done.length})`;
-  $('sLeft').textContent=pend.length;$('sDone').textContent=done.length;$('sKm').textContent=(tot*ROAD).toFixed(1);
+  $('sLeft').textContent=pend.length;$('sDone').textContent=done.length;$('sKm').textContent=(tot*ROAD).toFixed(1);$('sNoLoc').textContent=pend.filter(s=>!s.ll).length;
   draw();
 }
-
 const svg=$('map');
 function draw(){
   const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
   const st=startPoint(),pend=S.stops.filter(s=>!s.done&&s.ll),done=S.stops.filter(s=>s.done&&s.ll);
   const all=[...(st?[st]:[]),...pend.map(s=>s.ll),...done.map(s=>s.ll)];
-  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".5" font-size="15">هنا يظهر رسم المسار</text>`;return}
+  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".5" font-size="15">هنا يظهر رسم المسار</text>`;svg.style.color='var(--ink)';return}
   const cl=Math.cos(all[0][0]*Math.PI/180),xs=all.map(p=>p[1]*cl),ys=all.map(p=>p[0]);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),pad=30;
   const sc=Math.min((W-2*pad)/((x1-x0)||1e-3),(H-2*pad)/((y1-y0)||1e-3));
@@ -225,7 +384,7 @@ function draw(){
 }
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
-function toast(t,snap){undo=snap;$('toastT').textContent=t;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),5000)}
+function toast(t,snp){undo=snp;$('toastT').textContent=t;$('toastU').hidden=!snp;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),5000)}
 $('toastU').onclick=()=>{if(undo){S.stops=undo;undo=null;save();render()}$('toast').classList.remove('on')};
 const snap=()=>JSON.parse(JSON.stringify(S.stops));
 
@@ -239,51 +398,38 @@ function onAct(e){
   else if(a==='edit'){openAdd(s)}
 }
 $('list').onclick=onAct;$('doneList').onclick=onAct;
+// لصق الموقع مباشرة في بطاقة الطرد
+$('list').addEventListener('input',e=>{const id=e.target.dataset.loc;if(!id)return;const l=locOf(e.target.value);if(!l)return;const s=S.stops.find(x=>x.id===id);if(!s)return;
+  if(l.ll){const before=snap();s.ll=l.ll;s.link='';resort();toast(`انضاف موقع ${s.name||'الطرد'} وترتّب`,before)}else if(l.link&&l.link!==s.link){s.link=l.link;save();render()}});
 
-function openAdd(s){editId=s?s.id:null;$('addT').textContent=s?'تعديل طرد':'إضافة طرد';$('fOrd').value=s?.ord||'';$('fName').value=s?.name||'';$('fPhone').value=s?.phone||'';$('fArea').value=s?.area||'';$('fLoc').value=s?.ll?s.ll.join(','):'';$('fNote').value=s?.note||'';$('addE').textContent='';$('bulkP').hidden=true;$('addP').hidden=false;$('addP').scrollIntoView({behavior:'smooth',block:'start'});$('fOrd').focus()}
-$('bAdd').onclick=()=>openAdd(null);$('addX').onclick=()=>{$('addP').hidden=true};
+function openAdd(s){editId=s?s.id:null;$('addT').textContent=s?'تعديل طرد':'إضافة طرد';$('fOrd').value=s?.ord||'';$('fName').value=s?.name||'';$('fPhone').value=s?.phone||'';$('fArea').value=s?.area||'';$('fLoc').value=s?.ll?s.ll.join(','):s?.link||'';$('fNote').value=s?.note||'';$('addE').textContent='';$('impP').hidden=true;$('addP').hidden=false;$('addP').scrollIntoView({behavior:'smooth',block:'start'});$('fName').focus()}
+$('bManual').onclick=()=>openAdd(null);$('addX').onclick=()=>{$('addP').hidden=true};
 $('addF').addEventListener('submit',e=>{e.preventDefault();
-  const loc=$('fLoc').value.trim(),ll=parseLL(loc);
-  if(loc&&!ll){$('addE').textContent='ما قدرت أقرأ الموقع. الصق رابط قوقل ماب الطويل أو إحداثيات مثل 24.8351,46.7742';return}
-  const d={ord:$('fOrd').value.trim(),name:$('fName').value.trim(),phone:digits($('fPhone').value.trim()),area:$('fArea').value.trim(),note:$('fNote').value.trim(),ll};
-  if(editId){Object.assign(S.stops.find(x=>x.id===editId),d)}else S.stops.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),done:false,...d});
+  const loc=$('fLoc').value.trim(),l=loc?locOf(loc):null;
+  if(loc&&!l){$('addE').textContent='ما قدرت أقرأ الموقع. الصق رابط الخرائط أو إحداثيات مثل 24.8351,46.7742';return}
+  const d={ord:$('fOrd').value.trim(),name:$('fName').value.trim(),phone:normPhone($('fPhone').value,true)||digits($('fPhone').value.trim()),area:$('fArea').value.trim(),note:$('fNote').value.trim(),ll:l?.ll||null,link:l?.link||''};
+  if(editId){Object.assign(S.stops.find(x=>x.id===editId),d)}else S.stops.push(mk(d));
   $('addP').hidden=true;resort();
 });
 
-function parseLine(line){
-  let t=digits(line).trim();if(!t)return null;
-  const ll=parseLL(t);
-  t=t.replace(/https?:\/\/\S+/g,' ').replace(/-?\d{1,2}\.\d{3,}\s*[,،]\s*-?\d{1,3}\.\d{3,}/,' ');
-  const pm=t.match(/(?:\+?966|00966|0)?5\d{8}/);const phone=pm?pm[0]:'';if(pm)t=t.replace(pm[0],' ');
-  const parts=t.split(/[|,،;\t]+/).map(x=>x.trim()).filter(Boolean);
-  let ord='';const oi=parts.findIndex(x=>/^#?[A-Za-z]{0,3}\d{2,}$/.test(x));if(oi>-1)ord=parts.splice(oi,1)[0].replace('#','');
-  return{id:'s'+Math.random().toString(36).slice(2,10),done:false,ord,name:parts[0]||'',area:parts[1]||'',note:parts.slice(2).join('، '),phone,ll};
-}
-$('bBulk').onclick=()=>{$('addP').hidden=true;$('bulkP').hidden=false;$('bulkE').textContent='';$('bulkT').focus()};
-$('bulkX').onclick=()=>{$('bulkP').hidden=true};
-$('bulkGo').onclick=()=>{
-  const rows=$('bulkT').value.split(/\n/).map(parseLine).filter(Boolean);if(!rows.length){$('bulkE').textContent='القائمة فاضية.';return}
-  const before=snap();S.stops.push(...rows);$('bulkT').value='';$('bulkP').hidden=true;resort();
-  const miss=rows.filter(r=>!r.ll).length;toast(`انضاف ${rows.length} طرد${miss?`، منها ${miss} بدون موقع`:''}`,before);
-};
-
 $('bSort').onclick=()=>{resort();toast('ترتّبت من الأقرب للأقرب',null)};
 $('bGps').onclick=()=>{
+  const reset=()=>{$('bGps').textContent='رتّب من موقعي الحالي'};
   if(!navigator.geolocation){toast('الجهاز ما يدعم تحديد الموقع، رتّبت من المستودع',null);resort();return}
   $('bGps').textContent='جاري تحديد موقعك…';
-  navigator.geolocation.getCurrentPosition(p=>{$('bGps').textContent='رتّب من موقعي الحالي';resort([p.coords.latitude,p.coords.longitude]);toast('ترتّبت من موقعك الحالي',null)},
-    ()=>{$('bGps').textContent='رتّب من موقعي الحالي';resort();toast('ما قدرت آخذ موقعك، رتّبت من آخر نقطة أو المستودع',null)},{enableHighAccuracy:true,timeout:12000});
+  try{navigator.geolocation.getCurrentPosition(p=>{reset();resort([p.coords.latitude,p.coords.longitude]);toast('ترتّبت من موقعك الحالي',null)},
+    ()=>{reset();resort();toast('ما قدرت آخذ موقعك، رتّبت من آخر نقطة أو المستودع',null)},{enableHighAccuracy:true,timeout:12000})}catch(e){reset();resort()}
 };
 
-$('sWh').value=S.wh;$('sDrv').value=S.drv;$('sMsg').value=S.msg;
-$('sSave').onclick=()=>{const w=$('sWh').value.trim();if(w&&!parseLL(w)){toast('موقع المستودع غير مفهوم',null);return}S.wh=w;S.drv=$('sDrv').value.trim();S.msg=$('sMsg').value.trim()||DEF_MSG;S.start=null;resort();toast('انحفظت الإعدادات',null)};
+$('sWh').value=S.wh;$('sDrv').value=S.drv;$('sMsg').value=S.msg;$('sAsk').value=S.ask;
+$('sSave').onclick=()=>{const w=$('sWh').value.trim();if(w&&!parseLL(w)){toast('موقع المستودع غير مفهوم',null);return}S.wh=w;S.drv=$('sDrv').value.trim();S.msg=$('sMsg').value.trim()||DEF_MSG;S.ask=$('sAsk').value.trim()||DEF_ASK;S.start=null;resort();toast('انحفظت الإعدادات',null)};
 $('bClear').onclick=()=>{$('clrQ').hidden=false};$('clrN').onclick=()=>{$('clrQ').hidden=true};
 $('clrY').onclick=()=>{const b=snap();S.stops=[];S.start=null;$('clrQ').hidden=true;save();render();toast('انمسحت كل الطرود',b)};
 $('bSample').onclick=()=>{
   const b=snap();// بيانات تجريبية: مواقع تقريبية شرق الرياض
   const rnd=(a,b)=>a+Math.random()*(b-a),A=[['الرمال',24.86,24.89,46.80,46.85],['المونسية',24.82,24.85,46.75,46.79],['قرطبة',24.80,24.83,46.72,46.75]];
   const N=['محمد','عبدالله','سارة','فهد','نورة','خالد','ريم','سلطان','هند','ماجد','لمى','تركي'];
-  for(let i=0;i<12;i++){const a=A[i%3];S.stops.push({id:'d'+i+Date.now().toString(36),done:false,ord:String(5100+i),name:N[i],phone:'05'+String(50000000+Math.floor(Math.random()*4e7)),area:a[0],note:'بيانات تجريبية',ll:[+rnd(a[1],a[2]).toFixed(5),+rnd(a[3],a[4]).toFixed(5)]})}
+  for(let i=0;i<12;i++){const a=A[i%3];S.stops.push(mk({ord:String(5100+i),name:N[i],phone:'05'+String(50000000+Math.floor(Math.random()*4e7)),area:a[0],note:'بيانات تجريبية',ll:i===11?null:[+rnd(a[1],a[2]).toFixed(5),+rnd(a[3],a[4]).toFixed(5)]}))}
   if(!S.wh){S.wh='24.7743,46.7386';$('sWh').value=S.wh}
   S.start=null;resort();toast('انضافت 12 نقطة تجريبية',b);
 };
