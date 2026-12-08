@@ -81,7 +81,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
   <div class="stats">
     <div class="stat hot"><b id="sLeft">0</b><span>طرد باقي</span></div>
     <div class="stat"><b id="sDone">0</b><span>تم تسليمه</span></div>
-    <div class="stat"><b id="sKm">0</b><span>كم تقريبًا للمسار</span></div>
+    <div class="stat"><b id="sKm">0</b><span id="sKmL">كم تقريبًا</span></div>
+    <div class="stat"><b id="sMin">0</b><span>دقيقة سواقة</span></div>
     <div class="stat"><b id="sNoLoc">0</b><span>بدون موقع</span></div>
   </div>
 </div></header>
@@ -134,7 +135,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
   </section>
 
   <div class="fig"><svg id="map" role="img" aria-label="رسم المسار"></svg></div>
-  <p class="hint">الرسم تقريبي: يبين ترتيب النقاط واتجاهها، وليس خريطة شوارع.</p>
+  <p class="hint" id="hint"></p>
+  <div class="bar"><a class="btn" id="bGmap" target="_blank" rel="noopener" hidden>افتح أول 9 طرود في قوقل ماب بالترتيب</a></div>
 
   <div id="list"></div>
   <details id="doneBox"><summary id="doneSum">تم التسليم</summary><div id="doneList"></div></details>
@@ -338,40 +340,72 @@ $('impX').onclick=()=>{$('impP').hidden=true};
 
 /* ---------- الترتيب ---------- */
 const km=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
-const ROAD=1.35;// تقدير: طريق السيارة أطول من الخط المستقيم
+const ROAD=1.35;// تقدير لما ما تتوفر الطرق: طريق السيارة أطول من الخط المستقيم بحوالي الثلث
 const fmt=d=>d<1?Math.round(d*1000)+' م':d.toFixed(1)+' كم';
-// الأقرب فالأقرب، ثم تحسين 2-opt يشيل التقاطعات والرجعات
+/* الطرق الفعلية: نسأل خدمة OSRM (خرائط OpenStreetMap) عن وقت ومسافة السواقة بين كل نقطتين،
+   وتحسب حساب الاتجاه الواحد واللفّات والطرق السريعة. لو ما ردّت نرجع للتقدير. */
+const kk=ll=>(+ll[0]).toFixed(5)+','+(+ll[1]).toFixed(5);
+let MX=null,roadState='';// '' لسه، ok، fail
+try{MX=JSON.parse(localStorage.getItem(KEY+'-mx')||'null')}catch(e){}
+function leg(a,b){
+  if(MX){const i=MX.ix[kk(a)],j=MX.ix[kk(b)];if(i!=null&&j!=null&&MX.t[i]&&MX.t[i][j]!=null&&MX.d[i][j]!=null)return{km:MX.d[i][j]/1000,min:MX.t[i][j]/60,road:true}}
+  const d=km(a,b)*ROAD;return{km:d,min:d/35*60,road:false};
+}
+const C=(a,b)=>leg(a,b).min;// نرتب على وقت السواقة
+async function fetchMatrix(points){
+  const all=[];const seen=new Set();for(const p of points){const k=kk(p);if(!seen.has(k)){seen.add(k);all.push(p)}}
+  if(all.length<2||all.length>100)return false;
+  if(MX&&all.every(p=>MX.ix[kk(p)]!=null))return false;// عندنا كل النقاط من قبل
+  const url='https://router.project-osrm.org/table/v1/driving/'+all.map(p=>(+p[1]).toFixed(6)+','+(+p[0]).toFixed(6)).join(';')+'?annotations=duration,distance';
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
+  try{const r=await fetch(url,{signal:ctl.signal});const j=await r.json();if(j.code!=='Ok'||!j.durations||!j.distances)throw new Error(j.code);
+    MX={ix:Object.fromEntries(all.map((p,i)=>[kk(p),i])),t:j.durations,d:j.distances};
+    try{localStorage.setItem(KEY+'-mx',JSON.stringify(MX))}catch(e){}
+    return true}finally{clearTimeout(tm)}
+}
+// الأقرب فالأقرب، ثم تحسين: قلب المقاطع (2-opt) ونقل الطرد لمكان أفضل، عشان ما ترجع لمكان مريت عليه
 function order(start,pts){
   if(pts.length<2&&!start)return pts;
-  // بدون نقطة بداية: نجرب نبدأ من كل طرد ونختار أقصر مسار
-  if(!start){let best=null,bl=1e18;for(let i=0;i<pts.length;i++){const r=order1(null,[pts[i],...pts.filter((_,j)=>j!==i)]);let L=0;for(let k=1;k<r.length;k++)L+=km(r[k-1].ll,r[k].ll);if(L<bl){bl=L;best=r}}return best}
-  return order1(start,pts);
-}
-function order1(start,pts){
-  let left=pts.slice(),route=[],cur=start;
-  if(!cur){route.push(left.shift());cur=route[0].ll}
-  while(left.length){let bi=0,bd=1e9;left.forEach((p,i)=>{const d=km(cur,p.ll);if(d<bd){bd=d;bi=i}});const p=left.splice(bi,1)[0];route.push(p);cur=p.ll}
-  const nodes=start?[{ll:start},...route]:route;const D=(i,j)=>km(nodes[i].ll,nodes[j].ll);
-  let better=true,guard=0;
-  while(better&&guard++<200){better=false;
-    for(let i=0;i<nodes.length-2;i++)for(let k=i+2;k<nodes.length;k++){
-      const a=D(i,i+1),b=k+1<nodes.length?D(k,k+1):0,c=D(i,k),d=k+1<nodes.length?D(i+1,k+1):0;
-      if(c+d<a+b-1e-6){const seg=nodes.slice(i+1,k+1).reverse();nodes.splice(i+1,seg.length,...seg);better=true}
-    }}
-  return start?nodes.slice(1):nodes;
+  const P=[...(start?[start]:[]),...pts.map(p=>p.ll)],n=P.length,M=P.map(a=>P.map(b=>C(a,b)));// نحسب الأوقات مرة وحدة
+  const cost=r=>{let L=0;for(let k=1;k<r.length;k++)L+=M[r[k-1]][r[k]];return L};
+  const solve=first=>{// first: رقم أول نقطة (ثابتة)
+    const left=new Set([...Array(n).keys()].filter(i=>i!==first)),r=[first];
+    while(left.size){const c=r[r.length-1];let bi=-1,bd=1e18;for(const i of left)if(M[c][i]<bd){bd=M[c][i];bi=i}r.push(bi);left.delete(bi)}
+    let best=cost(r),better=true,guard=0;
+    while(better&&guard++<60){better=false;
+      for(let i=1;i<n-1;i++)for(let k=i+1;k<n;k++){const t=[...r.slice(0,i),...r.slice(i,k+1).reverse(),...r.slice(k+1)];const L=cost(t);if(L<best-1e-9){r.splice(0,n,...t);best=L;better=true}}
+      for(let i=1;i<n;i++)for(let k=1;k<n;k++){if(k===i)continue;const t=r.slice();const[m]=t.splice(i,1);t.splice(k,0,m);const L=cost(t);if(L<best-1e-9){r.splice(0,n,...t);best=L;better=true}}
+    }
+    return{r,best};
+  };
+  let res;
+  if(start)res=solve(0);
+  else{res=null;for(let i=0;i<n;i++){const x=solve(i);if(!res||x.best<res.best)res=x}}// بدون موقعك: نجرب نبدأ من كل طرد
+  return res.r.filter(i=>!start||i>0).map(i=>pts[i-(start?1:0)]);
 }
 function startPoint(){return S.start||parseLL(S.wh)}
+let sortRun=0;
 function resort(from){
   if(from)S.start=from;
-  const pend=S.stops.filter(s=>!s.done),noLL=pend.filter(s=>!s.ll),done=S.stops.filter(s=>s.done);
-  S.stops=[...order(startPoint(),pend.filter(s=>s.ll)),...noLL,...done];
-  save();render();
+  const doSort=()=>{const pend=S.stops.filter(s=>!s.done),noLL=pend.filter(s=>!s.ll),done=S.stops.filter(s=>s.done);
+    S.stops=[...order(startPoint(),pend.filter(s=>s.ll)),...noLL,...done];save();render()};
+  doSort();
+  const run=++sortRun,st=startPoint(),pts=[...(st?[st]:[]),...S.stops.filter(s=>!s.done&&s.ll).map(s=>s.ll)];
+  if(pts.length<2)return;
+  if(MX&&pts.every(p=>MX.ix[kk(p)]!=null)){roadState='ok';render();return}
+  roadState='wait';render();
+  fetchMatrix(pts).then(got=>{if(run!==sortRun)return;roadState='ok';if(got){doSort();toast('ترتّبت حسب الطرق الفعلية',null)}else render()})
+    .catch(()=>{if(run!==sortRun)return;roadState='fail';render()});
+}
+function gmapsRoute(){
+  const pts=S.stops.filter(s=>!s.done&&s.ll).slice(0,9);if(!pts.length)return'';
+  return'https://www.google.com/maps/dir//'+pts.map(s=>s.ll[0]+','+s.ll[1]).join('/');
 }
 
 /* ---------- العرض ---------- */
 const fill=(t,s)=>t.replaceAll('{الاسم}',s.name||'').replaceAll('{الطلب}',s.ord||'').replaceAll('{المندوب}',S.drv||'').replaceAll('{الحي}',s.area||'').replace(/ +([،.])/g,'$1').replace(/ {2,}/g,' ').trim();
 function card(s,i,isNext,prevLL){
-  const n=waNum(s.phone),dist=s.ll&&prevLL?fmt(km(prevLL,s.ll)*ROAD):'';
+  const n=waNum(s.phone),L=s.ll&&prevLL?leg(prevLL,s.ll):null,dist=L?`${L.road?'':'≈ '}${fmt(L.km)} · ${Math.max(1,Math.round(L.min))} د`:'';
   const nav=s.ll?`https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=driving`:s.link&&/^https?:\/\//.test(s.link)?s.link:'';
   const wa=n?`https://wa.me/${n}?text=${encodeURIComponent(fill(s.ll||s.link?(S.msg||DEF_MSG):(S.ask||DEF_ASK),s))}`:'';
   return `<article class="stop${isNext?' next':''}${s.done?' done':''}" data-id="${esc(s.id)}">
@@ -390,11 +424,13 @@ function card(s,i,isNext,prevLL){
 }
 function render(){
   const pend=S.stops.filter(s=>!s.done),done=S.stops.filter(s=>s.done);
-  let prev=startPoint(),tot=0;
-  $('list').innerHTML=pend.length?pend.map((s,i)=>{const h=card(s,i,i===0&&!!s.ll,prev);if(s.ll){if(prev)tot+=km(prev,s.ll);prev=s.ll}return h}).join(''):`<div class="empty">${S.stops.length?'خلصت كل الطرود، الله يعطيك العافية.':'ما فيه طرود. اضغط «+ إضافة طرود» والصق رسائل العملاء أو ارفع كشف المستودع.'}</div>`;
+  let prev=startPoint(),tot=0,mins=0,allRoad=true;
+  $('list').innerHTML=pend.length?pend.map((s,i)=>{const h=card(s,i,i===0&&!!s.ll,prev);if(s.ll){if(prev){const L=leg(prev,s.ll);tot+=L.km;mins+=L.min;if(!L.road)allRoad=false}prev=s.ll}return h}).join(''):`<div class="empty">${S.stops.length?'خلصت كل الطرود، الله يعطيك العافية.':'ما فيه طرود. اضغط «+ إضافة طرود» والصق رسائل العملاء أو ارفع كشف المستودع.'}</div>`;
   $('doneList').innerHTML=done.map((s,i)=>card(s,i,false,null)).join('');
   $('doneBox').hidden=!done.length;$('doneSum').textContent=`تم التسليم (${done.length})`;
-  $('sLeft').textContent=pend.length;$('sDone').textContent=done.length;$('sKm').textContent=(tot*ROAD).toFixed(1);$('sNoLoc').textContent=pend.filter(s=>!s.ll).length;
+  $('sLeft').textContent=pend.length;$('sDone').textContent=done.length;$('sKm').textContent=tot.toFixed(1);$('sMin').textContent=Math.round(mins);$('sKmL').textContent=allRoad&&tot?'كم بالطريق':'كم تقريبًا';
+  $('hint').textContent=roadState==='wait'?'جاري حساب الطرق الفعلية…':allRoad&&tot?'الترتيب والمسافات حسب الطرق الفعلية بالسيارة (خرائط OpenStreetMap). الرسم يبين الترتيب بس.':roadState==='fail'?'ما قدرت أوصل لخدمة الطرق، فالترتيب تقريبي بالمسافة المستقيمة. اضغط «رتّب» مرة ثانية لما يكون عندك نت.':'الرسم والترتيب تقريبي بالمسافة المستقيمة.';
+  const g=gmapsRoute();$('bGmap').hidden=!g;if(g)$('bGmap').href=g;$('sNoLoc').textContent=pend.filter(s=>!s.ll).length;
   draw();
 }
 const svg=$('map');
