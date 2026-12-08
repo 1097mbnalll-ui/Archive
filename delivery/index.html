@@ -91,6 +91,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overf
     <button class="pri" id="bImp">+ إضافة طرود</button>
     <button id="bSort">رتّب الأقرب فالأقرب</button>
     <button id="bGps">رتّب من موقعي الحالي</button>
+    <button id="bShare" class="ghost">انسخ رابط القائمة</button>
   </div>
 
   <section class="panel" id="impP" hidden>
@@ -462,7 +463,26 @@ $('bSample').onclick=()=>{
   if(!S.wh){S.wh='24.7743,46.7386';$('sWh').value=S.wh}
   S.start=null;resort();toast('انضافت 12 نقطة تجريبية',b);
 };
-render();
+
+/* ---------- رابط فيه قائمة الطرود: #d=... (يبقى في الجوال، ما ينرسل للسيرفر) ---------- */
+const b64e=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+function fromHash(){
+  const m=location.hash.match(/^#d=([\w-]+)/);if(!m)return;
+  try{const rows=JSON.parse(b64d(m[1]));
+    PV=[];addPreview(rows.map(r=>mk({phone:r[0],ll:r[1]!=null&&r[2]!=null?[+r[1],+r[2]]:null,link:r[3]||'',name:r[4],ord:r[5],area:r[6],note:r[7]})));
+    $('impP').hidden=false;toast(`وصلتك قائمة فيها ${rows.length} طرد، راجعها واضغط «أضف ورتّب»`,null);
+  }catch(e){toast('الرابط ناقص أو خربان',null)}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+}
+$('bShare').onclick=async()=>{
+  const rows=S.stops.filter(s=>!s.done).map(s=>[s.phone||'',s.ll?s.ll[0]:null,s.ll?s.ll[1]:null,s.ll?'':s.link||'',s.name||'',s.ord||'',s.area||'',s.note||'']);
+  if(!rows.length){toast('ما فيه طرود تنسخها',null);return}
+  const url=location.href.split('#')[0]+'#d='+b64e(JSON.stringify(rows));
+  try{await navigator.clipboard.writeText(url);toast('انسخ الرابط، ارسله للمندوب',null)}catch(e){$('impP').hidden=false;$('impT').value=url;toast('ما قدرت أنسخ، الرابط في المربع',null)}
+};
+window.addEventListener('hashchange',fromHash);
+render();fromHash();
 }
 </script>
 </body>
